@@ -70,3 +70,13 @@ func TestKoreaEnglishNames(t *testing.T) {
 		}
 	}
 }
+
+// Chuseok overlaps National Foundation Day in 2028. The fixed holiday keeps its
+// own status and source, and the calculated lunar date stays in the note.
+func TestKoreaOverlapKeepsFixedHoliday(t *testing.T) {
+	h, ok := holidays.ForCountry(choros.KR).HolidayOn(time.Date(2028, time.October, 3, 0, 0, 0, 0, time.UTC))
+	fixed, _ := holidays.ForCountry(choros.KR).HolidayOn(time.Date(2027, time.October, 3, 0, 0, 0, 0, time.UTC))
+	if !ok || h.Name != "개천절" || h.Status != holidays.Confirmed || h.Source != fixed.Source || h.Note != "추석 연휴" {
+		t.Errorf("KR 2028-10-03 = %+v, want confirmed 개천절 from %s", h, fixed.Source)
+	}
+}

@@ -371,3 +371,28 @@ func TestBrazilCalculatedFallback(t *testing.T) {
 		t.Fatalf("fallback overwrote official 2027 data: %+v", list)
 	}
 }
+
+func TestMergeSameDateKeepsDetails(t *testing.T) {
+	national := event{date: "2026-04-02", kind: "National", name: "A", source: "S1", status: "Confirmed"}
+	optional := event{date: "2026-04-02", kind: "Optional", name: "B", note: "half day", source: "S2", status: "Calculated"}
+	third := event{date: "2026-04-02", kind: "National", name: "C", source: "S3", status: "Calculated"}
+	for _, tt := range []struct {
+		name       string
+		in         []event
+		want, note string
+	}{
+		{"national first", []event{national, optional}, "A", "B: half day"},
+		{"optional first", []event{optional, national}, "A", "B: half day"},
+		{"three events", []event{optional, national, third}, "A", "B: half day; C"},
+		{"optional only", []event{optional, {date: optional.date, kind: "Optional", name: "D"}}, "B", "half day; D"},
+	} {
+		got := mergeSameDate(tt.in)
+		if len(got) != 1 || got[0].name != tt.want || got[0].note != tt.note {
+			t.Errorf("%s: got %+v, want %s with note %q", tt.name, got, tt.want, tt.note)
+			continue
+		}
+		if tt.want == "A" && (got[0].kind != national.kind || got[0].source != national.source || got[0].status != national.status) {
+			t.Errorf("%s: primary fields changed: %+v", tt.name, got[0])
+		}
+	}
+}
