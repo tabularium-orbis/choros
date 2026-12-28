@@ -5,6 +5,8 @@ This project uses CalVer tags (`v1.YYYYMMDD.N`).
 
 ## [Unreleased]
 
+## [v1.20261228.0] - 2026-12-28
+
 ### Added
 - National holiday calendars for seven more countries. The catalog now covers 47 countries and 113 subdivisions.
   - 2026–2030: Argentina (`AR`), Australia (`AU`), South Korea (`KR`) and Turkey (`TR`).
