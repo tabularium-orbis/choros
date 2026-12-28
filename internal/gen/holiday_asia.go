@@ -72,7 +72,7 @@ func korea(year int) []event {
 		if h.name == "노동절" {
 			eventSource = "KR-LAB"
 		}
-		if h.date == dates.seollal || h.date == dates.buddha || h.date == dates.chuseok || h.name == "설날 연휴" || h.name == "추석 연휴" || h.name == "선거일" {
+		if h.name == "부처님오신날" || h.name == "설날 연휴" || h.name == "추석 연휴" || h.name == "선거일" {
 			eventSource, eventStatus = lunarSource, lunarStatus
 		}
 		if h.name == "선거일" && year == 2030 {

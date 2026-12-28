@@ -217,13 +217,7 @@ func turkey(year int) []event {
 		date, _ := time.Parse(time.DateOnly, fmt.Sprintf("%d-%s", year, kurban))
 		out = append(out, eid(date.AddDate(0, 0, day+1).Format("01-02"), "Kurban Bayramı"))
 	}
-	merged := mergeSameDate(out)
-	for i := range merged {
-		if (merged[i].date == fmt.Sprintf("%d-%s", year, ramazan) || merged[i].date == fmt.Sprintf("%d-%s", year, kurban)) && merged[i].name != "Ramazan Bayramı Arifesi" && merged[i].name != "Kurban Bayramı Arifesi" {
-			merged[i].note += "; Half-day holiday starting at 13:00 under Law 2429."
-		}
-	}
-	return merged
+	return mergeSameDate(out)
 }
 
 // Malta national and public holidays under the National Holidays and Other Public

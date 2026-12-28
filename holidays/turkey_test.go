@@ -44,7 +44,7 @@ func TestTurkeyDates(t *testing.T) {
 		}
 	}
 	for _, h := range holidays.ByCountry(choros.TR, 2029) {
-		if h.Date.Format(time.DateOnly) == "2029-04-23" && (!strings.Contains(h.Note, "Kurban Bayramı Arifesi") || !strings.Contains(h.Note, "Half-day holiday")) {
+		if h.Date.Format(time.DateOnly) == "2029-04-23" && (h.Type != holidays.National || h.Note != "Kurban Bayramı Arifesi: Half-day holiday starting at 13:00 under Law 2429.") {
 			t.Errorf("TR coinciding 2029-04-23 = %+v", h)
 		}
 	}

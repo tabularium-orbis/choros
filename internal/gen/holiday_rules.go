@@ -237,18 +237,26 @@ func orthodoxEasterSunday(year int) time.Time {
 	return time.Date(year, time.Month(month), day, 0, 0, 0, 0, time.UTC).AddDate(0, 0, 13)
 }
 
-// mergeSameDate keeps one entry per civil date, preserving coinciding names in note,
-// and sorts the resulting slice in ascending date order.
+// mergeSameDate keeps one entry per civil date and sorts the result by date.
+// The first non-optional event wins, or the first event if all are optional, so
+// an optional day never hides a closure. The names and notes of the others are
+// appended to its note.
 func mergeSameDate(raw []event) []event {
 	byDate := make(map[string]int, len(raw))
 	out := make([]event, 0, len(raw))
 	for _, e := range raw {
 		if idx, exists := byDate[e.date]; exists {
-			if out[idx].note == "" {
-				out[idx].note = e.name
-			} else {
-				out[idx].note += "; " + e.name
+			if out[idx].kind == "Optional" && e.kind != "Optional" {
+				out[idx], e = e, out[idx]
 			}
+			detail := e.name
+			if e.note != "" {
+				detail += ": " + e.note
+			}
+			if out[idx].note != "" {
+				detail = out[idx].note + "; " + detail
+			}
+			out[idx].note = detail
 			continue
 		}
 		byDate[e.date] = len(out)

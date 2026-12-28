@@ -55,6 +55,10 @@ func TestArgentinaOptionalDaysAndTransfers(t *testing.T) {
 	if shifted.Type != holidays.National || !shifted.Observed {
 		t.Errorf("June transfer = %+v, want observed national holiday", shifted)
 	}
+	malvinas := check("2026-04-02", "Día del Veterano y de los Caídos en la Guerra de Malvinas")
+	if malvinas.Type != holidays.National || malvinas.Note != "Jueves Santo: Día no laborable conforme a la Ley 27.399; su otorgamiento queda a criterio del empleador." {
+		t.Errorf("coinciding Malvinas Day = %+v, want national with the Jueves Santo legal note", malvinas)
+	}
 	thursday := holidays.ByCountry(choros.AR, 2027)
 	for _, h := range thursday {
 		if h.Name == "Jueves Santo" && (h.Type != holidays.Optional || h.Note == "") {
