@@ -5,6 +5,16 @@ This project uses CalVer tags (`v1.YYYYMMDD.N`).
 
 ## [Unreleased]
 
+### Added
+- National holiday calendars for seven more countries. The catalog now covers 47 countries and 113 subdivisions.
+  - 2026–2030: Argentina (`AR`), Australia (`AU`), South Korea (`KR`) and Turkey (`TR`).
+  - 2026–2027, the years with published schedules: India (`IN`), Indonesia (`ID`) and Taiwan (`TW`).
+- Holiday calendars for all 8 Australian states and territories (`AU-*`) for 2026–2030, including the 2026 and 2027 Anzac Day rules and Western Australia's changed schedule from 2028.
+- India follows the central government list for Delhi/New Delhi. Dates can vary in other states, and Islamic dates can change with moon sighting.
+
+### Changed
+- The remaining generated lookup maps are static sorted tables, so importing any package no longer allocates memory at startup. Startup allocations drop to 0 bytes for `search.Subdivisions` (from 229 KB), `phone` (from 83 KB) and `timezone` (from 42 KB). Some lookups that take well under a microsecond are slower, such as `timezone` (46 to 110 ns) and `geo` (33 to 83 ns), and allocation counts are unchanged.
+
 ## [v1.20261225.0] - 2026-12-25
 
 ### Changed
