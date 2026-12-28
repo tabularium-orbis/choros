@@ -184,6 +184,71 @@ func taiwan(year int) []event {
 	return mergeSameDate(out)
 }
 
+// India models DoPT Annexure-I gazetted holidays for central offices. The
+// Delhi/New Delhi selection is used as a consistent national travel baseline.
+func india(year int) []event {
+	type holiday struct {
+		date, name, note string
+		national         bool
+	}
+	var entries []holiday
+	switch year {
+	case 2026:
+		entries = []holiday{
+			{"01-26", "Republic Day", "", true},
+			{"03-04", "Holi", "Selected by DoPT for Delhi/New Delhi from the 12-day optional pool; selections vary by state outside Delhi.", false},
+			{"03-21", "Id-ul-Fitr", "Islamic lunar date subject to moon sighting; dates may be revised by the relevant authorities.", false},
+			{"03-26", "Ram Navami", "Selected by DoPT for Delhi/New Delhi from the 12-day optional pool; selections vary by state outside Delhi.", false},
+			{"03-31", "Mahavir Jayanti", "", false},
+			{"04-03", "Good Friday", "", false},
+			{"05-01", "Budha Purnima", "", false},
+			{"05-28", "Id-ul-Zuha (Bakrid)", "Islamic lunar date subject to moon sighting; DoPT revised Delhi/New Delhi from May 27 to May 28, 2026.", false},
+			{"06-26", "Muharram", "Islamic lunar date subject to moon sighting; dates may be revised by the relevant authorities.", false},
+			{"08-15", "Independence Day", "", true},
+			{"08-26", "Milad-un-Nabi or Id-e-Milad (Birthday of Prophet Mohammad)", "Islamic lunar date subject to moon sighting; dates may be revised by the relevant authorities.", false},
+			{"09-04", "Janmashtami", "Selected by DoPT for Delhi/New Delhi from the 12-day optional pool; selections vary by state outside Delhi.", false},
+			{"10-02", "Mahatma Gandhi's Birthday", "", true},
+			{"10-20", "Dussehra", "", false},
+			{"11-08", "Diwali (Deepavali)", "", false},
+			{"11-24", "Guru Nanak's Birthday", "", false},
+			{"12-25", "Christmas Day", "", false},
+		}
+	case 2027:
+		entries = []holiday{
+			{"01-26", "Republic Day", "", true},
+			{"03-10", "Id-ul-Fitr", "Islamic lunar date subject to moon sighting; dates may be revised by the relevant authorities.", false},
+			{"03-23", "Holi", "Selected by DoPT for Delhi/New Delhi from the 12-day optional pool; selections vary by state outside Delhi.", false},
+			{"03-26", "Good Friday", "", false},
+			{"04-15", "Ram Navami", "Selected by DoPT for Delhi/New Delhi from the 12-day optional pool; selections vary by state outside Delhi.", false},
+			{"04-19", "Mahavir Jayanti", "", false},
+			{"05-17", "Id-ul-Zuha (Bakrid)", "Islamic lunar date subject to moon sighting; dates may be revised by the relevant authorities.", false},
+			{"05-20", "Budha Purnima", "", false},
+			{"06-16", "Muharram", "Islamic lunar date subject to moon sighting; dates may be revised by the relevant authorities.", false},
+			{"08-15", "Independence Day", "Coincides with Milad-un-Nabi or Id-e-Milad (Prophet Mohammad's Birthday), an Islamic lunar date subject to moon sighting.", true},
+			{"08-25", "Janmashtami (Vaishnav)", "Selected by DoPT for Delhi/New Delhi from the 12-day optional pool; selections vary by state outside Delhi.", false},
+			{"10-02", "Mahatma Gandhi's Birthday", "", true},
+			{"10-09", "Dussehra (Vijaya Dashmi)", "", false},
+			{"10-29", "Diwali (Deepavali)", "", false},
+			{"11-14", "Guru Nanak's Birthday", "", false},
+			{"12-25", "Christmas Day", "", false},
+		}
+	default:
+		return nil
+	}
+	out := make([]event, 0, len(entries))
+	for _, h := range entries {
+		kind, source := "Government", fmt.Sprintf("IN-%d", year)
+		if h.national {
+			kind = "National"
+		}
+		if year == 2026 && h.name == "Id-ul-Zuha (Bakrid)" {
+			source = "IN-ZUHA"
+		}
+		out = append(out, event{date: fmt.Sprintf("%d-%s", year, h.date), kind: kind, name: h.name, note: h.note, source: source, status: "Confirmed"})
+	}
+	return mergeSameDate(out)
+}
+
 // Indonesia publishes national holidays and collective leave by annual decree.
 // Religious dates and collective leave are included only for published years.
 func indonesia(year int) []event {
