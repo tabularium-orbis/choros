@@ -5,6 +5,8 @@ This project uses CalVer tags (`v1.YYYYMMDD.N`).
 
 ## [Unreleased]
 
+## [v1.20261228.1] - 2026-12-28
+
 ### Fixed
 - When two holidays share a date, the merged entry keeps the second holiday's note. Argentina's 2026-04-02 entry now says that Jueves Santo is a day off at the employer's discretion.
 - South Korea's National Foundation Day on 2028-10-03 is `Confirmed` under the Public Holidays Act. It took the `Calculated` status and source of Chuseok, which falls on the same day.
