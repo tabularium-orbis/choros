@@ -103,7 +103,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"XCD"},
 		Languages:    []LanguageCode{"en"},
 		Capital:      "Saint John's",
-		Coordinates:  Coordinates{Latitude: 18.4683, Longitude: -66.1061},
+		Coordinates:  Coordinates{Latitude: 17.0500, Longitude: -61.8000},
 		Independent:  true,
 	},
 	{
@@ -117,7 +117,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"XCD"},
 		Languages:    []LanguageCode{"en"},
 		Capital:      "The Valley",
-		Coordinates:  Coordinates{Latitude: 18.4683, Longitude: -66.1061},
+		Coordinates:  Coordinates{Latitude: 18.2000, Longitude: -63.0667},
 		Independent:  false,
 	},
 	{
@@ -165,7 +165,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"AOA"},
 		Languages:    []LanguageCode{"pt"},
 		Capital:      "Luanda",
-		Coordinates:  Coordinates{Latitude: 6.4500, Longitude: 3.4000},
+		Coordinates:  Coordinates{Latitude: -8.8000, Longitude: 13.2333},
 		Independent:  true,
 	},
 	{
@@ -252,7 +252,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"AWG"},
 		Languages:    []LanguageCode{"nl", "pap"},
 		Capital:      "Oranjestad",
-		Coordinates:  Coordinates{Latitude: 18.4683, Longitude: -66.1061},
+		Coordinates:  Coordinates{Latitude: 12.5000, Longitude: -69.9667},
 		Independent:  false,
 	},
 	{
@@ -266,7 +266,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"EUR"},
 		Languages:    []LanguageCode{"sv"},
 		Capital:      "Mariehamn",
-		Coordinates:  Coordinates{Latitude: 60.1667, Longitude: 24.9667},
+		Coordinates:  Coordinates{Latitude: 60.1000, Longitude: 19.9500},
 		Independent:  false,
 	},
 	{
@@ -298,7 +298,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"BAM"},
 		Languages:    []LanguageCode{"bs", "hr", "sr"},
 		Capital:      "Sarajevo",
-		Coordinates:  Coordinates{Latitude: 44.8333, Longitude: 20.5000},
+		Coordinates:  Coordinates{Latitude: 43.8667, Longitude: 18.4167},
 		Independent:  true,
 	},
 	{
@@ -362,7 +362,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"XOF"},
 		Languages:    []LanguageCode{"fr"},
 		Capital:      "Ouagadougou",
-		Coordinates:  Coordinates{Latitude: 5.3167, Longitude: -4.0333},
+		Coordinates:  Coordinates{Latitude: 12.3667, Longitude: -1.5167},
 		Independent:  true,
 	},
 	{
@@ -394,7 +394,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"BHD"},
 		Languages:    []LanguageCode{"ar"},
 		Capital:      "Manama",
-		Coordinates:  Coordinates{Latitude: 25.2833, Longitude: 51.5333},
+		Coordinates:  Coordinates{Latitude: 26.3833, Longitude: 50.5833},
 		Independent:  true,
 	},
 	{
@@ -410,7 +410,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"BIF"},
 		Languages:    []LanguageCode{"en", "fr", "rn"},
 		Capital:      "Gitega",
-		Coordinates:  Coordinates{Latitude: -25.9667, Longitude: 32.5833},
+		Coordinates:  Coordinates{Latitude: -3.3833, Longitude: 29.3667},
 		Independent:  true,
 	},
 	{
@@ -426,7 +426,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"XOF"},
 		Languages:    []LanguageCode{"fr"},
 		Capital:      "Porto-Novo",
-		Coordinates:  Coordinates{Latitude: 6.4500, Longitude: 3.4000},
+		Coordinates:  Coordinates{Latitude: 6.4833, Longitude: 2.6167},
 		Independent:  true,
 	},
 	{
@@ -438,7 +438,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"EUR"},
 		Languages:    []LanguageCode{"fr"},
 		Capital:      "Gustavia",
-		Coordinates:  Coordinates{Latitude: 18.4683, Longitude: -66.1061},
+		Coordinates:  Coordinates{Latitude: 17.8833, Longitude: -62.8500},
 		Independent:  false,
 	},
 	{
@@ -470,7 +470,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"BND"},
 		Languages:    []LanguageCode{"ms"},
 		Capital:      "Bandar Seri Begawan",
-		Coordinates:  Coordinates{Latitude: 1.5500, Longitude: 110.3333},
+		Coordinates:  Coordinates{Latitude: 4.9333, Longitude: 114.9167},
 		Independent:  true,
 	},
 	{
@@ -500,7 +500,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"USD"},
 		Languages:    []LanguageCode{"nl"},
 		Capital:      "Kralendijk",
-		Coordinates:  Coordinates{Latitude: 18.4683, Longitude: -66.1061},
+		Coordinates:  Coordinates{Latitude: 12.1508, Longitude: -68.2767},
 		Independent:  false,
 	},
 	{
@@ -533,7 +533,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"BSD"},
 		Languages:    []LanguageCode{"en"},
 		Capital:      "Nassau",
-		Coordinates:  Coordinates{Latitude: 43.6500, Longitude: -79.3833},
+		Coordinates:  Coordinates{Latitude: 25.0833, Longitude: -77.3500},
 		Independent:  true,
 	},
 	{
@@ -573,7 +573,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"BWP"},
 		Languages:    []LanguageCode{"en", "tn"},
 		Capital:      "Gaborone",
-		Coordinates:  Coordinates{Latitude: -25.9667, Longitude: 32.5833},
+		Coordinates:  Coordinates{Latitude: -24.6500, Longitude: 25.9167},
 		Independent:  true,
 	},
 	{
@@ -633,7 +633,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"AUD"},
 		Languages:    []LanguageCode{"en"},
 		Capital:      "West Island",
-		Coordinates:  Coordinates{Latitude: 16.7833, Longitude: 96.1667},
+		Coordinates:  Coordinates{Latitude: -12.1667, Longitude: 96.9167},
 		Independent:  false,
 	},
 	{
@@ -650,7 +650,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"CDF"},
 		Languages:    []LanguageCode{"fr"},
 		Capital:      "Kinshasa",
-		Coordinates:  Coordinates{Latitude: -25.9667, Longitude: 32.5833},
+		Coordinates:  Coordinates{Latitude: -4.3000, Longitude: 15.3000},
 		Independent:  true,
 	},
 	{
@@ -666,7 +666,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"XAF"},
 		Languages:    []LanguageCode{"fr", "sg"},
 		Capital:      "Bangui",
-		Coordinates:  Coordinates{Latitude: 6.4500, Longitude: 3.4000},
+		Coordinates:  Coordinates{Latitude: 4.3667, Longitude: 18.5833},
 		Independent:  true,
 	},
 	{
@@ -683,7 +683,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"XAF"},
 		Languages:    []LanguageCode{"fr"},
 		Capital:      "Brazzaville",
-		Coordinates:  Coordinates{Latitude: 6.4500, Longitude: 3.4000},
+		Coordinates:  Coordinates{Latitude: -4.2667, Longitude: 15.2833},
 		Independent:  true,
 	},
 	{
@@ -763,7 +763,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"XAF"},
 		Languages:    []LanguageCode{"en", "fr"},
 		Capital:      "Yaoundé",
-		Coordinates:  Coordinates{Latitude: 6.4500, Longitude: 3.4000},
+		Coordinates:  Coordinates{Latitude: 4.0500, Longitude: 9.7000},
 		Independent:  true,
 	},
 	{
@@ -860,7 +860,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"XCG"},
 		Languages:    []LanguageCode{"nl", "pap"},
 		Capital:      "Willemstad",
-		Coordinates:  Coordinates{Latitude: 18.4683, Longitude: -66.1061},
+		Coordinates:  Coordinates{Latitude: 12.1833, Longitude: -69.0000},
 		Independent:  false,
 	},
 	{
@@ -872,7 +872,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"AUD"},
 		Languages:    []LanguageCode{"en"},
 		Capital:      "Flying Fish Cove",
-		Coordinates:  Coordinates{Latitude: 13.7500, Longitude: 100.5167},
+		Coordinates:  Coordinates{Latitude: -10.4167, Longitude: 105.7167},
 		Independent:  false,
 	},
 	{
@@ -921,7 +921,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"EUR"},
 		Languages:    []LanguageCode{"de"},
 		Capital:      "Berlin",
-		Coordinates:  Coordinates{Latitude: 47.3833, Longitude: 8.5333},
+		Coordinates:  Coordinates{Latitude: 52.5000, Longitude: 13.3667},
 		Independent:  true,
 	},
 	{
@@ -937,7 +937,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"DJF"},
 		Languages:    []LanguageCode{"ar", "fr"},
 		Capital:      "Djibouti",
-		Coordinates:  Coordinates{Latitude: -1.2833, Longitude: 36.8167},
+		Coordinates:  Coordinates{Latitude: 11.6000, Longitude: 43.1500},
 		Independent:  true,
 	},
 	{
@@ -953,7 +953,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"DKK"},
 		Languages:    []LanguageCode{"da"},
 		Capital:      "Copenhagen",
-		Coordinates:  Coordinates{Latitude: 52.5000, Longitude: 13.3667},
+		Coordinates:  Coordinates{Latitude: 55.6667, Longitude: 12.5833},
 		Independent:  true,
 	},
 	{
@@ -969,7 +969,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"XCD"},
 		Languages:    []LanguageCode{"en"},
 		Capital:      "Roseau",
-		Coordinates:  Coordinates{Latitude: 18.4683, Longitude: -66.1061},
+		Coordinates:  Coordinates{Latitude: 15.3000, Longitude: -61.4000},
 		Independent:  true,
 	},
 	{
@@ -1078,7 +1078,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"ERN"},
 		Languages:    []LanguageCode{"ar", "en", "ti"},
 		Capital:      "Asmara",
-		Coordinates:  Coordinates{Latitude: -1.2833, Longitude: 36.8167},
+		Coordinates:  Coordinates{Latitude: 15.3333, Longitude: 38.8833},
 		Independent:  true,
 	},
 	{
@@ -1110,7 +1110,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"ETB"},
 		Languages:    []LanguageCode{"am"},
 		Capital:      "Addis Ababa",
-		Coordinates:  Coordinates{Latitude: -1.2833, Longitude: 36.8167},
+		Coordinates:  Coordinates{Latitude: 9.0333, Longitude: 38.7000},
 		Independent:  true,
 	},
 	{
@@ -1218,7 +1218,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"XAF"},
 		Languages:    []LanguageCode{"fr"},
 		Capital:      "Libreville",
-		Coordinates:  Coordinates{Latitude: 6.4500, Longitude: 3.4000},
+		Coordinates:  Coordinates{Latitude: 0.3833, Longitude: 9.4500},
 		Independent:  true,
 	},
 	{
@@ -1250,7 +1250,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"XCD"},
 		Languages:    []LanguageCode{"en"},
 		Capital:      "St. George's",
-		Coordinates:  Coordinates{Latitude: 18.4683, Longitude: -66.1061},
+		Coordinates:  Coordinates{Latitude: 12.0500, Longitude: -61.7500},
 		Independent:  true,
 	},
 	{
@@ -1292,7 +1292,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"GBP"},
 		Languages:    []LanguageCode{"en"},
 		Capital:      "St. Peter Port",
-		Coordinates:  Coordinates{Latitude: 51.5083, Longitude: -0.1253},
+		Coordinates:  Coordinates{Latitude: 49.4547, Longitude: -2.5361},
 		Independent:  false,
 	},
 	{
@@ -1308,7 +1308,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"GHS"},
 		Languages:    []LanguageCode{"en"},
 		Capital:      "Accra",
-		Coordinates:  Coordinates{Latitude: 5.3167, Longitude: -4.0333},
+		Coordinates:  Coordinates{Latitude: 5.5500, Longitude: -0.2167},
 		Independent:  true,
 	},
 	{
@@ -1352,7 +1352,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"GMD"},
 		Languages:    []LanguageCode{"en"},
 		Capital:      "Banjul",
-		Coordinates:  Coordinates{Latitude: 5.3167, Longitude: -4.0333},
+		Coordinates:  Coordinates{Latitude: 13.4667, Longitude: -16.6500},
 		Independent:  true,
 	},
 	{
@@ -1368,7 +1368,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"GNF"},
 		Languages:    []LanguageCode{"fr"},
 		Capital:      "Conakry",
-		Coordinates:  Coordinates{Latitude: 5.3167, Longitude: -4.0333},
+		Coordinates:  Coordinates{Latitude: 9.5167, Longitude: -13.7167},
 		Independent:  true,
 	},
 	{
@@ -1381,7 +1381,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"EUR"},
 		Languages:    []LanguageCode{"fr"},
 		Capital:      "Basse-Terre",
-		Coordinates:  Coordinates{Latitude: 18.4683, Longitude: -66.1061},
+		Coordinates:  Coordinates{Latitude: 16.2333, Longitude: -61.5333},
 		Independent:  false,
 	},
 	{
@@ -1397,7 +1397,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"XAF"},
 		Languages:    []LanguageCode{"es", "fr", "pt"},
 		Capital:      "Malabo",
-		Coordinates:  Coordinates{Latitude: 6.4500, Longitude: 3.4000},
+		Coordinates:  Coordinates{Latitude: 3.7500, Longitude: 8.7833},
 		Independent:  true,
 	},
 	{
@@ -1545,7 +1545,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"EUR"},
 		Languages:    []LanguageCode{"hr"},
 		Capital:      "Zagreb",
-		Coordinates:  Coordinates{Latitude: 44.8333, Longitude: 20.5000},
+		Coordinates:  Coordinates{Latitude: 45.8000, Longitude: 15.9667},
 		Independent:  true,
 	},
 	{
@@ -1639,7 +1639,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"GBP"},
 		Languages:    []LanguageCode{"en", "gv"},
 		Capital:      "Douglas",
-		Coordinates:  Coordinates{Latitude: 51.5083, Longitude: -0.1253},
+		Coordinates:  Coordinates{Latitude: 54.1500, Longitude: -4.4667},
 		Independent:  false,
 	},
 	{
@@ -1716,7 +1716,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"ISK"},
 		Languages:    []LanguageCode{"is"},
 		Capital:      "Reykjavik",
-		Coordinates:  Coordinates{Latitude: 5.3167, Longitude: -4.0333},
+		Coordinates:  Coordinates{Latitude: 64.1500, Longitude: -21.8500},
 		Independent:  true,
 	},
 	{
@@ -1746,7 +1746,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"GBP"},
 		Languages:    []LanguageCode{"en"},
 		Capital:      "Saint Helier",
-		Coordinates:  Coordinates{Latitude: 51.5083, Longitude: -0.1253},
+		Coordinates:  Coordinates{Latitude: 49.1836, Longitude: -2.1067},
 		Independent:  false,
 	},
 	{
@@ -1842,7 +1842,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"KHR"},
 		Languages:    []LanguageCode{"km"},
 		Capital:      "Phnom Penh",
-		Coordinates:  Coordinates{Latitude: 13.7500, Longitude: 100.5167},
+		Coordinates:  Coordinates{Latitude: 11.5500, Longitude: 104.9167},
 		Independent:  true,
 	},
 	{
@@ -1872,7 +1872,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"KMF"},
 		Languages:    []LanguageCode{"ar", "fr", "wni", "zdj"},
 		Capital:      "Moroni",
-		Coordinates:  Coordinates{Latitude: -1.2833, Longitude: 36.8167},
+		Coordinates:  Coordinates{Latitude: -11.6833, Longitude: 43.2667},
 		Independent:  true,
 	},
 	{
@@ -1888,7 +1888,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"XCD"},
 		Languages:    []LanguageCode{"en"},
 		Capital:      "Basseterre",
-		Coordinates:  Coordinates{Latitude: 18.4683, Longitude: -66.1061},
+		Coordinates:  Coordinates{Latitude: 17.3000, Longitude: -62.7167},
 		Independent:  true,
 	},
 	{
@@ -1938,7 +1938,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"KWD"},
 		Languages:    []LanguageCode{"ar"},
 		Capital:      "Kuwait City",
-		Coordinates:  Coordinates{Latitude: 24.6333, Longitude: 46.7167},
+		Coordinates:  Coordinates{Latitude: 29.3333, Longitude: 47.9833},
 		Independent:  true,
 	},
 	{
@@ -1953,7 +1953,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"KYD"},
 		Languages:    []LanguageCode{"en"},
 		Capital:      "George Town",
-		Coordinates:  Coordinates{Latitude: 8.9667, Longitude: -79.5333},
+		Coordinates:  Coordinates{Latitude: 19.3000, Longitude: -81.3833},
 		Independent:  false,
 	},
 	{
@@ -1986,7 +1986,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"LAK"},
 		Languages:    []LanguageCode{"lo"},
 		Capital:      "Vientiane",
-		Coordinates:  Coordinates{Latitude: 13.7500, Longitude: 100.5167},
+		Coordinates:  Coordinates{Latitude: 17.9667, Longitude: 102.6000},
 		Independent:  true,
 	},
 	{
@@ -2018,7 +2018,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"XCD"},
 		Languages:    []LanguageCode{"en"},
 		Capital:      "Castries",
-		Coordinates:  Coordinates{Latitude: 18.4683, Longitude: -66.1061},
+		Coordinates:  Coordinates{Latitude: 14.0167, Longitude: -61.0000},
 		Independent:  true,
 	},
 	{
@@ -2034,7 +2034,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"CHF"},
 		Languages:    []LanguageCode{"de", "gsw"},
 		Capital:      "Vaduz",
-		Coordinates:  Coordinates{Latitude: 47.3833, Longitude: 8.5333},
+		Coordinates:  Coordinates{Latitude: 47.1500, Longitude: 9.5167},
 		Independent:  true,
 	},
 	{
@@ -2082,7 +2082,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"ZAR", "LSL"},
 		Languages:    []LanguageCode{"en", "st"},
 		Capital:      "Maseru",
-		Coordinates:  Coordinates{Latitude: -26.2500, Longitude: 28.0000},
+		Coordinates:  Coordinates{Latitude: -29.4667, Longitude: 27.5000},
 		Independent:  true,
 	},
 	{
@@ -2114,7 +2114,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"EUR"},
 		Languages:    []LanguageCode{"de", "fr", "lb"},
 		Capital:      "Luxembourg",
-		Coordinates:  Coordinates{Latitude: 50.8333, Longitude: 4.3333},
+		Coordinates:  Coordinates{Latitude: 49.6000, Longitude: 6.1500},
 		Independent:  true,
 	},
 	{
@@ -2177,7 +2177,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"EUR"},
 		Languages:    []LanguageCode{"fr"},
 		Capital:      "Monaco",
-		Coordinates:  Coordinates{Latitude: 48.8667, Longitude: 2.3333},
+		Coordinates:  Coordinates{Latitude: 43.7000, Longitude: 7.3833},
 		Independent:  true,
 	},
 	{
@@ -2210,7 +2210,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"EUR"},
 		Languages:    []LanguageCode{"sr"},
 		Capital:      "Podgorica",
-		Coordinates:  Coordinates{Latitude: 44.8333, Longitude: 20.5000},
+		Coordinates:  Coordinates{Latitude: 42.4333, Longitude: 19.2667},
 		Independent:  true,
 	},
 	{
@@ -2222,7 +2222,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"EUR"},
 		Languages:    []LanguageCode{"fr"},
 		Capital:      "Marigot",
-		Coordinates:  Coordinates{Latitude: 18.4683, Longitude: -66.1061},
+		Coordinates:  Coordinates{Latitude: 18.0667, Longitude: -63.0833},
 		Independent:  false,
 	},
 	{
@@ -2238,7 +2238,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"MGA"},
 		Languages:    []LanguageCode{"en", "fr", "mg"},
 		Capital:      "Antananarivo",
-		Coordinates:  Coordinates{Latitude: -1.2833, Longitude: 36.8167},
+		Coordinates:  Coordinates{Latitude: -18.9167, Longitude: 47.5167},
 		Independent:  true,
 	},
 	{
@@ -2252,7 +2252,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"USD"},
 		Languages:    []LanguageCode{"en", "mh"},
 		Capital:      "Majuro",
-		Coordinates:  Coordinates{Latitude: 1.4167, Longitude: 173.0000},
+		Coordinates:  Coordinates{Latitude: 9.0833, Longitude: 167.3333},
 		Independent:  true,
 	},
 	{
@@ -2269,7 +2269,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"MKD"},
 		Languages:    []LanguageCode{"mk"},
 		Capital:      "Skopje",
-		Coordinates:  Coordinates{Latitude: 44.8333, Longitude: 20.5000},
+		Coordinates:  Coordinates{Latitude: 41.9833, Longitude: 21.4333},
 		Independent:  true,
 	},
 	{
@@ -2285,7 +2285,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"XOF"},
 		Languages:    []LanguageCode{"fr"},
 		Capital:      "Bamako",
-		Coordinates:  Coordinates{Latitude: 5.3167, Longitude: -4.0333},
+		Coordinates:  Coordinates{Latitude: 12.6500, Longitude: -8.0000},
 		Independent:  true,
 	},
 	{
@@ -2346,7 +2346,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"USD"},
 		Languages:    []LanguageCode{"en"},
 		Capital:      "Saipan",
-		Coordinates:  Coordinates{Latitude: 13.4667, Longitude: 144.7500},
+		Coordinates:  Coordinates{Latitude: 15.2000, Longitude: 145.7500},
 		Independent:  false,
 	},
 	{
@@ -2375,7 +2375,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"MRU"},
 		Languages:    []LanguageCode{"ar"},
 		Capital:      "Nouakchott",
-		Coordinates:  Coordinates{Latitude: 5.3167, Longitude: -4.0333},
+		Coordinates:  Coordinates{Latitude: 18.1000, Longitude: -15.9500},
 		Independent:  true,
 	},
 	{
@@ -2389,7 +2389,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"XCD"},
 		Languages:    []LanguageCode{"en"},
 		Capital:      "Plymouth",
-		Coordinates:  Coordinates{Latitude: 18.4683, Longitude: -66.1061},
+		Coordinates:  Coordinates{Latitude: 16.7167, Longitude: -62.2167},
 		Independent:  false,
 	},
 	{
@@ -2453,7 +2453,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"MWK"},
 		Languages:    []LanguageCode{"en", "ny"},
 		Capital:      "Lilongwe",
-		Coordinates:  Coordinates{Latitude: -25.9667, Longitude: 32.5833},
+		Coordinates:  Coordinates{Latitude: -15.7833, Longitude: 35.0000},
 		Independent:  true,
 	},
 	{
@@ -2547,7 +2547,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"XOF"},
 		Languages:    []LanguageCode{"fr"},
 		Capital:      "Niamey",
-		Coordinates:  Coordinates{Latitude: 6.4500, Longitude: 3.4000},
+		Coordinates:  Coordinates{Latitude: 13.5167, Longitude: 2.1167},
 		Independent:  true,
 	},
 	{
@@ -2608,7 +2608,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"EUR"},
 		Languages:    []LanguageCode{"nl"},
 		Capital:      "Amsterdam",
-		Coordinates:  Coordinates{Latitude: 50.8333, Longitude: 4.3333},
+		Coordinates:  Coordinates{Latitude: 52.3667, Longitude: 4.9000},
 		Independent:  true,
 	},
 	{
@@ -2624,7 +2624,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"NOK"},
 		Languages:    []LanguageCode{"nb", "nn", "no"},
 		Capital:      "Oslo",
-		Coordinates:  Coordinates{Latitude: 52.5000, Longitude: 13.3667},
+		Coordinates:  Coordinates{Latitude: 59.9167, Longitude: 10.7500},
 		Independent:  true,
 	},
 	{
@@ -2699,7 +2699,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"OMR"},
 		Languages:    []LanguageCode{"ar"},
 		Capital:      "Muscat",
-		Coordinates:  Coordinates{Latitude: 25.3000, Longitude: 55.3000},
+		Coordinates:  Coordinates{Latitude: 23.6000, Longitude: 58.5833},
 		Independent:  true,
 	},
 	{
@@ -2942,7 +2942,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"EUR"},
 		Languages:    []LanguageCode{"fr"},
 		Capital:      "Saint-Denis",
-		Coordinates:  Coordinates{Latitude: 25.3000, Longitude: 55.3000},
+		Coordinates:  Coordinates{Latitude: -20.8667, Longitude: 55.4667},
 		Independent:  false,
 	},
 	{
@@ -3007,7 +3007,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"RWF"},
 		Languages:    []LanguageCode{"en", "fr", "rw"},
 		Capital:      "Kigali",
-		Coordinates:  Coordinates{Latitude: -25.9667, Longitude: 32.5833},
+		Coordinates:  Coordinates{Latitude: -1.9500, Longitude: 30.0667},
 		Independent:  true,
 	},
 	{
@@ -3054,7 +3054,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"SCR"},
 		Languages:    []LanguageCode{"en", "fr"},
 		Capital:      "Victoria",
-		Coordinates:  Coordinates{Latitude: 25.3000, Longitude: 55.3000},
+		Coordinates:  Coordinates{Latitude: -4.6667, Longitude: 55.4667},
 		Independent:  true,
 	},
 	{
@@ -3086,7 +3086,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"SEK"},
 		Languages:    []LanguageCode{"sv"},
 		Capital:      "Stockholm",
-		Coordinates:  Coordinates{Latitude: 52.5000, Longitude: 13.3667},
+		Coordinates:  Coordinates{Latitude: 59.3333, Longitude: 18.0500},
 		Independent:  true,
 	},
 	{
@@ -3115,7 +3115,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"SHP"},
 		Languages:    []LanguageCode{"en"},
 		Capital:      "Jamestown",
-		Coordinates:  Coordinates{Latitude: 5.3167, Longitude: -4.0333},
+		Coordinates:  Coordinates{Latitude: -15.9167, Longitude: -5.7000},
 		Independent:  false,
 	},
 	{
@@ -3131,7 +3131,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"EUR"},
 		Languages:    []LanguageCode{"sl"},
 		Capital:      "Ljubljana",
-		Coordinates:  Coordinates{Latitude: 44.8333, Longitude: 20.5000},
+		Coordinates:  Coordinates{Latitude: 46.0500, Longitude: 14.5167},
 		Independent:  true,
 	},
 	{
@@ -3143,7 +3143,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"NOK"},
 		Languages:    []LanguageCode{"nb"},
 		Capital:      "Longyearbyen",
-		Coordinates:  Coordinates{Latitude: 52.5000, Longitude: 13.3667},
+		Coordinates:  Coordinates{Latitude: 78.0000, Longitude: 16.0000},
 		Independent:  false,
 	},
 	{
@@ -3159,7 +3159,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"EUR"},
 		Languages:    []LanguageCode{"sk"},
 		Capital:      "Bratislava",
-		Coordinates:  Coordinates{Latitude: 50.0833, Longitude: 14.4333},
+		Coordinates:  Coordinates{Latitude: 48.1500, Longitude: 17.1167},
 		Independent:  true,
 	},
 	{
@@ -3175,7 +3175,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"SLE"},
 		Languages:    []LanguageCode{"en"},
 		Capital:      "Freetown",
-		Coordinates:  Coordinates{Latitude: 5.3167, Longitude: -4.0333},
+		Coordinates:  Coordinates{Latitude: 8.5000, Longitude: -13.2500},
 		Independent:  true,
 	},
 	{
@@ -3191,7 +3191,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"EUR"},
 		Languages:    []LanguageCode{"it"},
 		Capital:      "City of San Marino",
-		Coordinates:  Coordinates{Latitude: 41.9000, Longitude: 12.4833},
+		Coordinates:  Coordinates{Latitude: 43.9167, Longitude: 12.4667},
 		Independent:  true,
 	},
 	{
@@ -3207,7 +3207,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"XOF"},
 		Languages:    []LanguageCode{"fr", "wo"},
 		Capital:      "Dakar",
-		Coordinates:  Coordinates{Latitude: 5.3167, Longitude: -4.0333},
+		Coordinates:  Coordinates{Latitude: 14.6667, Longitude: -17.4333},
 		Independent:  true,
 	},
 	{
@@ -3223,7 +3223,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"SOS"},
 		Languages:    []LanguageCode{"ar", "so"},
 		Capital:      "Mogadishu",
-		Coordinates:  Coordinates{Latitude: -1.2833, Longitude: 36.8167},
+		Coordinates:  Coordinates{Latitude: 2.0667, Longitude: 45.3667},
 		Independent:  true,
 	},
 	{
@@ -3299,7 +3299,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"XCG"},
 		Languages:    []LanguageCode{"en", "nl"},
 		Capital:      "Philipsburg",
-		Coordinates:  Coordinates{Latitude: 18.4683, Longitude: -66.1061},
+		Coordinates:  Coordinates{Latitude: 18.0514, Longitude: -63.0472},
 		Independent:  false,
 	},
 	{
@@ -3333,7 +3333,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"SZL"},
 		Languages:    []LanguageCode{"en", "ss"},
 		Capital:      "Lobamba",
-		Coordinates:  Coordinates{Latitude: -26.2500, Longitude: 28.0000},
+		Coordinates:  Coordinates{Latitude: -26.3000, Longitude: 31.1000},
 		Independent:  true,
 	},
 	{
@@ -3374,7 +3374,7 @@ var allCountries = []Country{
 		Currencies:  []CurrencyCode{"EUR"},
 		Languages:   []LanguageCode{"fr"},
 		Capital:     "Port-aux-Français",
-		Coordinates: Coordinates{Latitude: 25.3000, Longitude: 55.3000},
+		Coordinates: Coordinates{Latitude: -49.3528, Longitude: 70.2175},
 		Independent: false,
 	},
 	{
@@ -3390,7 +3390,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"XOF"},
 		Languages:    []LanguageCode{"fr"},
 		Capital:      "Lomé",
-		Coordinates:  Coordinates{Latitude: 5.3167, Longitude: -4.0333},
+		Coordinates:  Coordinates{Latitude: 6.1333, Longitude: 1.2167},
 		Independent:  true,
 	},
 	{
@@ -3532,7 +3532,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"TTD"},
 		Languages:    []LanguageCode{"en"},
 		Capital:      "Port of Spain",
-		Coordinates:  Coordinates{Latitude: 18.4683, Longitude: -66.1061},
+		Coordinates:  Coordinates{Latitude: 10.6500, Longitude: -61.5167},
 		Independent:  true,
 	},
 	{
@@ -3546,7 +3546,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"AUD"},
 		Languages:    []LanguageCode{"en", "tvl"},
 		Capital:      "Funafuti",
-		Coordinates:  Coordinates{Latitude: 1.4167, Longitude: 173.0000},
+		Coordinates:  Coordinates{Latitude: -8.5167, Longitude: 179.2167},
 		Independent:  true,
 	},
 	{
@@ -3580,7 +3580,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"TZS"},
 		Languages:    []LanguageCode{"en", "sw"},
 		Capital:      "Dodoma",
-		Coordinates:  Coordinates{Latitude: -1.2833, Longitude: 36.8167},
+		Coordinates:  Coordinates{Latitude: -6.8000, Longitude: 39.2833},
 		Independent:  true,
 	},
 	{
@@ -3596,7 +3596,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"UAH"},
 		Languages:    []LanguageCode{"ru", "uk"},
 		Capital:      "Kyiv",
-		Coordinates:  Coordinates{Latitude: 44.9500, Longitude: 34.1000},
+		Coordinates:  Coordinates{Latitude: 50.4333, Longitude: 30.5167},
 		Independent:  true,
 	},
 	{
@@ -3612,7 +3612,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"UGX"},
 		Languages:    []LanguageCode{"en", "sw"},
 		Capital:      "Kampala",
-		Coordinates:  Coordinates{Latitude: -1.2833, Longitude: 36.8167},
+		Coordinates:  Coordinates{Latitude: 0.3167, Longitude: 32.4167},
 		Independent:  true,
 	},
 	{
@@ -3622,7 +3622,7 @@ var allCountries = []Country{
 		Region: "009", Subregion: "057", RegionName: "Oceania", SubregionName: "Micronesia",
 		Currencies:  []CurrencyCode{"USD"},
 		Languages:   []LanguageCode{"en"},
-		Coordinates: Coordinates{Latitude: -14.2667, Longitude: -170.7000},
+		Coordinates: Coordinates{Latitude: 28.2167, Longitude: -177.3667},
 		Independent: false,
 	},
 	{
@@ -3686,7 +3686,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"EUR"},
 		Languages:    []LanguageCode{"it"},
 		Capital:      "Vatican City",
-		Coordinates:  Coordinates{Latitude: 41.9000, Longitude: 12.4833},
+		Coordinates:  Coordinates{Latitude: 41.9022, Longitude: 12.4531},
 		Independent:  true,
 	},
 	{
@@ -3702,7 +3702,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"XCD"},
 		Languages:    []LanguageCode{"en"},
 		Capital:      "Kingstown",
-		Coordinates:  Coordinates{Latitude: 18.4683, Longitude: -66.1061},
+		Coordinates:  Coordinates{Latitude: 13.1500, Longitude: -61.2333},
 		Independent:  true,
 	},
 	{
@@ -3734,7 +3734,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"USD"},
 		Languages:    []LanguageCode{"en"},
 		Capital:      "Road Town",
-		Coordinates:  Coordinates{Latitude: 18.4683, Longitude: -66.1061},
+		Coordinates:  Coordinates{Latitude: 18.4500, Longitude: -64.6167},
 		Independent:  false,
 	},
 	{
@@ -3749,7 +3749,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"USD"},
 		Languages:    []LanguageCode{"en"},
 		Capital:      "Charlotte Amalie",
-		Coordinates:  Coordinates{Latitude: 18.4683, Longitude: -66.1061},
+		Coordinates:  Coordinates{Latitude: 18.3500, Longitude: -64.9333},
 		Independent:  false,
 	},
 	{
@@ -3766,7 +3766,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"VND"},
 		Languages:    []LanguageCode{"vi"},
 		Capital:      "Hanoi",
-		Coordinates:  Coordinates{Latitude: 13.7500, Longitude: 100.5167},
+		Coordinates:  Coordinates{Latitude: 10.7500, Longitude: 106.6667},
 		Independent:  true,
 	},
 	{
@@ -3794,7 +3794,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"XPF"},
 		Languages:    []LanguageCode{"fr"},
 		Capital:      "Mata-Utu",
-		Coordinates:  Coordinates{Latitude: 1.4167, Longitude: 173.0000},
+		Coordinates:  Coordinates{Latitude: -13.3000, Longitude: -176.1667},
 		Independent:  false,
 	},
 	{
@@ -3843,7 +3843,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"YER"},
 		Languages:    []LanguageCode{"ar"},
 		Capital:      "Sana'a",
-		Coordinates:  Coordinates{Latitude: 24.6333, Longitude: 46.7167},
+		Coordinates:  Coordinates{Latitude: 12.7500, Longitude: 45.2000},
 		Independent:  true,
 	},
 	{
@@ -3856,7 +3856,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"EUR"},
 		Languages:    []LanguageCode{"fr"},
 		Capital:      "Mamoudzou",
-		Coordinates:  Coordinates{Latitude: -1.2833, Longitude: 36.8167},
+		Coordinates:  Coordinates{Latitude: -12.7833, Longitude: 45.2333},
 		Independent:  false,
 	},
 	{
@@ -3888,7 +3888,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"ZMW"},
 		Languages:    []LanguageCode{"en"},
 		Capital:      "Lusaka",
-		Coordinates:  Coordinates{Latitude: -25.9667, Longitude: 32.5833},
+		Coordinates:  Coordinates{Latitude: -15.4167, Longitude: 28.2833},
 		Independent:  true,
 	},
 	{
@@ -3904,7 +3904,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"ZWG", "USD"},
 		Languages:    []LanguageCode{"en", "nd", "sn"},
 		Capital:      "Harare",
-		Coordinates:  Coordinates{Latitude: -25.9667, Longitude: 32.5833},
+		Coordinates:  Coordinates{Latitude: -17.8333, Longitude: 31.0500},
 		Independent:  true,
 	},
 }

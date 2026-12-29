@@ -143,6 +143,9 @@ func runGenerator(rootDir, dataDir string) error {
 	if err != nil {
 		return err
 	}
+	if err := addZoneTabCoords(dataDir, coords); err != nil {
+		return err
+	}
 	// Supplements run after parseZone1970 derives country coordinates from zone order.
 	if err := applyZoneCountrySupplements(zones); err != nil {
 		return err

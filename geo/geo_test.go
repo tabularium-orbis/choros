@@ -88,6 +88,13 @@ func TestSpatialCalculations(t *testing.T) {
 	if _, ok := geo.DistanceKm("XX", "BR"); ok {
 		t.Fatal("expected ok=false for invalid country")
 	}
+	// Countries that share a time zone keep their own reference coordinates.
+	if km, ok := geo.DistanceKm(choros.NO, choros.DE); !ok || km < 800 || km > 880 {
+		t.Fatalf("DistanceKm(NO, DE) = %.1f, ok=%v, want Oslo to Berlin", km, ok)
+	}
+	if c, _ := geo.Nearest(choros.Coordinates{Latitude: 59.9139, Longitude: 10.7522}); c.Alpha2 != choros.NO {
+		t.Fatalf("Nearest(Oslo) = %s, want NO", c.Alpha2)
+	}
 	// Territories without reference coordinates (0, 0) must return ok=false.
 	if _, ok := geo.DistanceKm(choros.BV, choros.US); ok {
 		t.Fatal("expected ok=false for DistanceKm with zero-coordinate territory BV")

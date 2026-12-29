@@ -141,6 +141,7 @@ func TestBuildUpstreamSources(t *testing.T) {
 		"libphonenumber_phone_metadata.xml": "phone-tag",
 		"cldr_territories_pt-PT.json":       "cldr-tag",
 		"tz_backward":                       "tz-tag",
+		"zone.tab":                          "tz-tag",
 		"zone1970.tab":                      "tz-tag",
 		"libaddressinput.json":              "chromium-i18n.appspot.com/ssl-address/data",
 		"cldr_date_formats.json":            "cldr-dates-full/main",
@@ -158,8 +159,8 @@ func TestBuildUpstreamSources(t *testing.T) {
 			t.Errorf("buildUpstreamSources[%q] = (%q, %v), want substring %q", file, u, ok, substr)
 		}
 	}
-	if len(got) != 31+len(supportedNameLocales) {
-		t.Errorf("buildUpstreamSources count = %d, want %d", len(got), 31+len(supportedNameLocales))
+	if len(got) != 32+len(supportedNameLocales) {
+		t.Errorf("buildUpstreamSources count = %d, want %d", len(got), 32+len(supportedNameLocales))
 	}
 	for _, file := range []string{
 		"libaddressinput.json", "cldr_currency_names.json", "cldr_currency_symbols.json",

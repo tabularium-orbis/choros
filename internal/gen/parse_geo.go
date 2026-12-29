@@ -11,7 +11,11 @@ import (
 )
 
 // parseZone1970 parses internal/gen/data/zone1970.tab into both the full list of IANA
-// timezones and the primary ISO 6709 coordinates per ISO 3166-1 alpha-2 country code.
+// timezones and ISO 6709 coordinates per ISO 3166-1 alpha-2 country code.
+//
+// A row's coordinates are those of the zone's main city, which is in the country
+// listed first. Only that country takes them, from its first such row. Countries
+// that are never listed first are absent from the map; addZoneTabCoords fills them.
 func parseZone1970(dataDir string) ([]genZone, map[string]coordPair, error) {
 	f, err := os.Open(filepath.Join(dataDir, "zone1970.tab"))
 	if err != nil {
@@ -43,9 +47,9 @@ func parseZone1970(dataDir string) ([]genZone, map[string]coordPair, error) {
 		if err != nil {
 			continue
 		}
-		for _, cc := range countries {
-			if _, exists := coords[cc]; !exists {
-				coords[cc] = c
+		if len(countries) > 0 {
+			if _, exists := coords[countries[0]]; !exists {
+				coords[countries[0]] = c
 			}
 		}
 		comment := ""
@@ -61,6 +65,39 @@ func parseZone1970(dataDir string) ([]genZone, map[string]coordPair, error) {
 		})
 	}
 	return zones, coords, scanner.Err()
+}
+
+// addZoneTabCoords fills coords for the countries that zone1970.tab never lists
+// first, using each country's first row in internal/gen/data/zone.tab. That file has
+// one country per row, so its coordinates are always in the country itself.
+// Existing entries are kept.
+func addZoneTabCoords(dataDir string, coords map[string]coordPair) error {
+	f, err := os.Open(filepath.Join(dataDir, "zone.tab"))
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+
+	scanner := bufio.NewScanner(f)
+	for scanner.Scan() {
+		line := strings.TrimSpace(scanner.Text())
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		fields := strings.Split(line, "\t")
+		if len(fields) < 3 {
+			return fmt.Errorf("zone.tab: malformed row %q", line)
+		}
+		if _, exists := coords[fields[0]]; exists {
+			continue
+		}
+		c, err := parseISO6709(fields[1])
+		if err != nil {
+			return fmt.Errorf("zone.tab: %s: %w", fields[0], err)
+		}
+		coords[fields[0]] = c
+	}
+	return scanner.Err()
 }
 
 // parseISO6709 parses ±DDMM±DDDMM or ±DDMMSS±DDDMMSS into decimal degrees.
