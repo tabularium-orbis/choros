@@ -72,12 +72,32 @@ func parseZone1970(dataDir string) ([]genZone, map[string]coordPair, error) {
 // one country per row, so its coordinates are always in the country itself.
 // Existing entries are kept.
 func addZoneTabCoords(dataDir string, coords map[string]coordPair) error {
-	f, err := os.Open(filepath.Join(dataDir, "zone.tab"))
+	rows, err := parseZoneTab(dataDir)
 	if err != nil {
 		return err
 	}
+	for _, r := range rows {
+		if _, exists := coords[r.Country]; !exists {
+			coords[r.Country] = r.Coord
+		}
+	}
+	return nil
+}
+
+type zoneTabRow struct {
+	Country string
+	Coord   coordPair
+	ZoneID  string
+}
+
+func parseZoneTab(dataDir string) ([]zoneTabRow, error) {
+	f, err := os.Open(filepath.Join(dataDir, "zone.tab"))
+	if err != nil {
+		return nil, err
+	}
 	defer f.Close()
 
+	var rows []zoneTabRow
 	scanner := bufio.NewScanner(f)
 	for scanner.Scan() {
 		line := strings.TrimSpace(scanner.Text())
@@ -86,18 +106,99 @@ func addZoneTabCoords(dataDir string, coords map[string]coordPair) error {
 		}
 		fields := strings.Split(line, "\t")
 		if len(fields) < 3 {
-			return fmt.Errorf("zone.tab: malformed row %q", line)
-		}
-		if _, exists := coords[fields[0]]; exists {
-			continue
+			return nil, fmt.Errorf("zone.tab: malformed row %q", line)
 		}
 		c, err := parseISO6709(fields[1])
 		if err != nil {
-			return fmt.Errorf("zone.tab: %s: %w", fields[0], err)
+			return nil, fmt.Errorf("zone.tab: %s: %w", fields[0], err)
 		}
-		coords[fields[0]] = c
+		rows = append(rows, zoneTabRow{
+			Country: fields[0],
+			Coord:   c,
+			ZoneID:  strings.TrimSpace(fields[2]),
+		})
 	}
-	return scanner.Err()
+	return rows, scanner.Err()
+}
+
+// parseCLDRPrimaryZones parses internal/gen/data/cldr_primary_zones.json into a
+// map of ISO 3166-1 alpha-2 country code -> CLDR primary IANA zone ID.
+func parseCLDRPrimaryZones(dataDir string) (map[string]string, error) {
+	var raw struct {
+		Supplemental struct {
+			PrimaryZones map[string]string `json:"primaryZones"`
+		} `json:"supplemental"`
+	}
+	path := filepath.Join(dataDir, "cldr_primary_zones.json")
+	if err := readJSONFile(path, &raw); err != nil {
+		return nil, err
+	}
+	if len(raw.Supplemental.PrimaryZones) == 0 {
+		return nil, fmt.Errorf("%s: missing supplemental.primaryZones", path)
+	}
+	return raw.Supplemental.PrimaryZones, nil
+}
+
+// applyPrimaryZoneCoords updates country reference coordinates to each country's
+// representative primary time zone city, using CLDR's primaryZones.json and the
+// multi-zone supplements in primaryCountryZones.
+func applyPrimaryZoneCoords(dataDir string, zones []genZone, coords map[string]coordPair) error {
+	primaryZones, err := parseCLDRPrimaryZones(dataDir)
+	if err != nil {
+		return err
+	}
+	zoneTabRows, err := parseZoneTab(dataDir)
+	if err != nil {
+		return err
+	}
+
+	// Build zone coordinate and country-ownership lookups from zone.tab (every
+	// country-specific zone, including e.g. Asia/Kuala_Lumpur) and zone1970.tab.
+	zoneCoords := make(map[string]coordPair, len(zoneTabRows)+len(zones))
+	zoneCountry := make(map[string]string, len(zoneTabRows)+len(zones))
+	canonicalZones := make(map[string]bool, len(zones))
+	for _, z := range zones {
+		canonicalZones[z.ID] = true
+		zoneCoords[z.ID] = coordPair{Lat: z.Lat, Lon: z.Lon}
+		if len(z.Countries) > 0 {
+			zoneCountry[z.ID] = z.Countries[0]
+		}
+	}
+	for _, r := range zoneTabRows {
+		zoneCoords[r.ZoneID] = r.Coord
+		zoneCountry[r.ZoneID] = r.Country
+	}
+	aliases, err := parseTZBackward(dataDir, canonicalZones)
+	if err != nil {
+		return err
+	}
+
+	apply := func(source string, overrides map[string]string) error {
+		for _, cc := range sortedMapKeys(overrides) {
+			zid := overrides[cc]
+			c, ok := zoneCoords[zid]
+			owner := zoneCountry[zid]
+			if !ok {
+				if canon, mapped := aliases[zid]; mapped {
+					zid = canon
+					c, ok = zoneCoords[zid]
+					owner = zoneCountry[zid]
+				}
+			}
+			if !ok {
+				return fmt.Errorf("%s: primary zone %q for %s not found in zone.tab or zone1970.tab", source, zid, cc)
+			}
+			if owner != cc {
+				return fmt.Errorf("%s: primary zone %q belongs to %s, not %s", source, zid, owner, cc)
+			}
+			coords[cc] = c
+		}
+		return nil
+	}
+	if err := apply("cldr_primary_zones.json", primaryZones); err != nil {
+		return err
+	}
+	return apply("primaryCountryZones", primaryCountryZones)
 }
 
 // parseISO6709 parses ±DDMM±DDDMM or ±DDMMSS±DDDMMSS into decimal degrees.

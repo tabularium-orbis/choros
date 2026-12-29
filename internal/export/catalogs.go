@@ -11,7 +11,26 @@ import (
 	"github.com/tabularium-orbis/choros/subdivision"
 )
 
-func countries() []choros.Country { return choros.All() }
+// exportedCountry omits zero Coordinates (uninhabited territories with no IANA
+// time zone, such as BV and HM) without changing choros.Country's public API.
+type exportedCountry struct {
+	choros.Country
+	Coordinates *choros.Coordinates `json:"coordinates,omitempty"`
+}
+
+func countries() []exportedCountry {
+	all := choros.All()
+	out := make([]exportedCountry, len(all))
+	for i, c := range all {
+		var coords *choros.Coordinates
+		if c.Coordinates.Latitude != 0 || c.Coordinates.Longitude != 0 {
+			cp := c.Coordinates
+			coords = &cp
+		}
+		out[i] = exportedCountry{Country: c, Coordinates: coords}
+	}
+	return out
+}
 
 func currencies() []currency.Currency { return currency.All() }
 

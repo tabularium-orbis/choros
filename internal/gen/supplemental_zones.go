@@ -20,6 +20,19 @@ var zoneCountrySupplements = []zoneCountrySupplement{
 	{ZoneID: "Europe/Belgrade", Countries: []string{"XK"}},
 }
 
+// primaryCountryZones designates the representative main-city time zone for
+// multi-zone countries omitted from CLDR's primaryZones.json (because they span
+// multiple major populated time zones) whose first zone1970.tab entry is a remote
+// island, exclave, or outlying province (e.g., Noronha, Lord Howe Island,
+// St. John's, Kosrae, Kaliningrad).
+var primaryCountryZones = map[string]string{
+	"AU": "Australia/Sydney",
+	"BR": "America/Sao_Paulo",
+	"CA": "America/Toronto",
+	"FM": "Pacific/Pohnpei",
+	"RU": "Europe/Moscow",
+}
+
 // applyZoneCountrySupplements appends the supplemental country codes to their zones.
 // Call it after parseZone1970 has derived country coordinates: it changes only the
 // zone country lists, so Country.Coordinates stay as they are. It fails when a target
