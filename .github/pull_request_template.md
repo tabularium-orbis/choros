@@ -4,6 +4,7 @@
 
 ## Checklist
 
+- [ ] PR title and non-merge commits follow [Conventional Commits](https://github.com/tabularium-orbis/choros/blob/main/CONTRIBUTING.md#commits-and-pr-titles)
 - [ ] `gofmt -l .` returns no unformatted files
 - [ ] `go vet ./...` passes
 - [ ] `go test -race ./...` passes

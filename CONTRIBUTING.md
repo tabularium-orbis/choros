@@ -94,3 +94,20 @@ Review the [manifest](internal/gen/data/MANIFEST.json) and generated diff before
 1. Keep changes focused and well-tested (table-driven tests).
 2. Ensure `gofmt -l .` is empty, `go vet ./...` passes, and `go test -race ./...` passes.
 3. If you modified `internal/gen/`, run `go generate ./...` and include the regenerated `*_gen.go` files.
+
+## Commits and PR titles
+
+Use [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/)
+for the PR title and each non-merge commit. CI checks both. Write
+`type(scope): description` with an optional lowercase scope. Add `!` before
+the colon for a breaking change.
+
+Use `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`,
+`chore` or `revert`. Prefer the affected catalog or component as the scope.
+
+- `feat(names): add localized country lookups`
+- `fix(timezone): resolve legacy aliases`
+- `chore(release): prepare the next release`
+
+Fill in the PR template and report which checks you ran. Mark inapplicable
+items as N/A and explain why.
