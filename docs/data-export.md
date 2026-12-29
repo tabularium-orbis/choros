@@ -17,6 +17,8 @@ Pin a release and its checksum. Published files are never replaced.
 | `subdivisions.json` | `subdivision.All()` |
 | `holidays.json` | Every supported national and subdivision calendar |
 | `timezones.json` | Canonical IANA zones (`zone1970.tab`), legacy aliases (`backward`), and CLDR Windows mappings (`windowsZones.json`) |
+| `groups.json` | Geopolitical, economic, customs, military, and regional country groupings (`group.All()`) |
+| `locales.json` | ISO 639 languages, ISO 15924 scripts, ISO 639-2/3 aliases, CLDR `likelySubtags`, CLDR `territoryInfo` speaker data, and valid UN M.49 region codes |
 | `names.json` | Localized display names and locale fallback tables |
 | `conformance.json` | Calls and their expected results |
 | `LICENSE`, `NOTICE`, `LICENSES/`, `docs/data-licenses.md` | Terms and required attributions. Keep them with the data. |
@@ -54,14 +56,16 @@ Files are UTF-8 with everything under a `choros-data-<tag>/` directory. An absen
 ## Reading localized names
 
 `names.json` lists supported BCP 47 tags in `locales`. Each of `countries`, `regions`,
-`currencies`, `symbols` and `timezone_cities` contains records with a `Locale` and
-sorted `Rows` of `Key` and `Value` pairs. Keys are country, region and currency
-codes or IANA zone IDs. Country values contain `Name` and `Alt`. When present,
-`Alt` is an object with `Short` and `Variant` fields. Other values are strings.
+`groups`, `currencies`, `symbols`, `languages`, `scripts`, and `timezone_cities`
+contains records with a `Locale` and sorted `Rows` of `Key` and `Value` pairs.
+Keys are country, region, group, currency, language, or script codes, or IANA zone
+IDs. Country values contain `Name` and `Alt`. When present, `Alt` is an object with
+`Short` and `Variant` fields. Other values are strings.
 
-`aliases` (language aliases), `parents` (parent locales) and `native_countries`
-(country endonyms) are flat arrays of `Key` and `Value` pairs. The localized
-tables store source rows. Readers apply locale fallback at lookup time.
+`aliases` (language aliases), `parents` (parent locales), `native_countries`
+(country endonyms), and `native_languages` (language endonyms) are flat arrays of
+`Key` and `Value` pairs. The localized tables store source rows. Readers apply
+locale fallback at lookup time.
 
 Try the exact locale first. Then trim whitespace, treat underscores as hyphens,
 and ignore extensions starting at a singleton subtag. Lowercase the language
@@ -79,11 +83,37 @@ For timezone cities, try the supplied zone ID, then its canonical ID from
 and at least one supported locale in the fallback chain. Use the last segment
 of the canonical ID and replace underscores with spaces.
 
+For `names.language` and `names.native_language`, look up the supplied code first,
+then resolve ISO 639-2/3 aliases from `locales.json` (`language_aliases`). For
+`names.script`, normalize 4-letter ASCII codes to Title Case (`Latn`). For
+`names.group`, trim and ASCII-uppercase group codes.
+
+## Reading groups and locales
+
+- `groups.json` lists 24 groupings sorted by `code`, with `members` sorted by
+  `alpha2`. Group code lookups trim and ignore ASCII case; category lookups trim
+  and ignore ASCII case (`customs`, `economic`, `military`, `political`, `regional`).
+- `locales.json` exports `languages` sorted by `code`, `scripts` sorted by `code`
+  (with `direction` `"LTR"` or `"RTL"`), `language_aliases` (ISO 639-2/3 and
+  bibliographic codes mapping to canonical language codes), `likely_subtags`
+  (CLDR UTS #35 Add/Remove Likely Subtags with `-` separators), `spoken_by_country`
+  (CLDR `territoryInfo` entries sorted by descending speaker share), and `regions`
+  (valid 3-digit UN M.49 region codes).
+- `locale.parse_bcp47` accepts `-` or `_` separators, validates language, script,
+  ISO 3166-1 alpha-2 / UN M.49 region, and unique RFC 5646 variants, and rejects
+  extensions and private-use subtags with `invalid_tag`.
+- `locale.match_accept_language` parses RFC 9110 `Accept-Language` headers (skipping
+  malformed entries or invalid `q` weights), respects `q=0` exclusions (overridden
+  only by a strictly more specific positive range), resolves language aliases, and
+  matches in order: exact canonical tag, maximized core, language+script, language,
+  or wildcard `*`.
+
 ## Ranked search
 
-Ranked search (`search.countries`, `search.currencies`, and `search.timezones`)
-uses only the existing `countries.json`, `currencies.json`, `timezones.json`,
-and `names.json` tables. Empty or unmatched queries return an empty list `[]`.
+Ranked search (`search.countries`, `search.currencies`, `search.timezones`,
+`search.languages`, `search.scripts`, and `search.groups`) uses `countries.json`,
+`currencies.json`, `timezones.json`, `groups.json`, `locales.json`, and `names.json`.
+Empty or unmatched queries return an empty list `[]`.
 
 - **Text normalization (`words`):** Trim whitespace, lowercase, remove
   nonspacing marks (`Mn`) belonging to the Unicode `Inherited`, `Arabic`, or
@@ -119,6 +149,16 @@ and `names.json` tables. Empty or unmatched queries return an empty list `[]`.
   least three segments), `comment`, and `names.json` `timezone_cities`. Items
   with no primary match fall back to secondary country-label matches across
   `countries` at `rank + 5`. Ties sort by canonical `id`.
+- **`search.languages`:** Trim input first. Exact 2- or 3-byte ISO 639 codes and
+  `language_aliases` take precedence over text. Text labels come from `locales.json`
+  `languages[].name`, `names.json` `native_languages`, and `names.json` `languages`.
+  Ties prefer shorter canonical codes, then sort by `code`.
+- **`search.scripts`:** Trim input first. Exact 4-byte ISO 15924 codes (Title Case)
+  take precedence over text. Text labels come from `locales.json` `scripts[].name`
+  and `names.json` `scripts`. Ties sort by `code`.
+- **`search.groups`:** Trim input first. Exact group codes take precedence over
+  text. Text labels come from `code`, `name`, `category`, and `names.json` `groups`.
+  Ties sort by `code`.
 
 ## Test cases
 
