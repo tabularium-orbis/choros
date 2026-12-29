@@ -118,6 +118,21 @@ func TestCatalogsRoundTrip(t *testing.T) {
 	if got := decode[[]choros.Country](t, members["countries.json"]); !reflect.DeepEqual(got, choros.All()) {
 		t.Error("countries.json differs from choros.All")
 	}
+	// Territories without an IANA time zone (BV, HM) omit "coordinates" rather
+	// than exporting (0, 0), while populated countries include it.
+	rawCountries := decode[[]map[string]any](t, members["countries.json"])
+	byAlpha2 := make(map[string]map[string]any, len(rawCountries))
+	for _, entry := range rawCountries {
+		byAlpha2[entry["alpha2"].(string)] = entry
+	}
+	for _, uninhabited := range []string{"BV", "HM"} {
+		if _, has := byAlpha2[uninhabited]["coordinates"]; has {
+			t.Errorf("%s unexpectedly exported coordinates: %v", uninhabited, byAlpha2[uninhabited]["coordinates"])
+		}
+	}
+	if _, has := byAlpha2["BR"]["coordinates"]; !has {
+		t.Error("BR missing coordinates in countries.json")
+	}
 	if got := decode[[]currency.Currency](t, members["currencies.json"]); !reflect.DeepEqual(got, currency.All()) {
 		t.Error("currencies.json differs from currency.All")
 	}

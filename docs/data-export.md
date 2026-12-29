@@ -19,7 +19,7 @@ Pin a release and its checksum. Published files are never replaced.
 | `conformance.json` | Calls and their expected results |
 | `LICENSE`, `NOTICE`, `LICENSES/`, `docs/data-licenses.md` | Terms and required attributions. Keep them with the data. |
 
-Files are UTF-8 with everything under a `choros-data-<tag>/` directory. An absent field has no value: a country without `numeric`, for example, has no ISO numeric code.
+Files are UTF-8 with everything under a `choros-data-<tag>/` directory. An absent field has no value: a country without `numeric` has no ISO numeric code, and uninhabited territories with no IANA time zone (`BV`, `HM`) omit `coordinates`.
 
 `schema_version` increases when an existing reader could misread the files. New fields and files can appear without a new version.
 

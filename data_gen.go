@@ -237,7 +237,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"AUD"},
 		Languages:    []LanguageCode{"en"},
 		Capital:      "Canberra",
-		Coordinates:  Coordinates{Latitude: -31.5500, Longitude: 159.0833},
+		Coordinates:  Coordinates{Latitude: -33.8667, Longitude: 151.2167},
 		Independent:  true,
 	},
 	{
@@ -517,7 +517,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"BRL"},
 		Languages:    []LanguageCode{"pt"},
 		Capital:      "Brasília",
-		Coordinates:  Coordinates{Latitude: -3.8500, Longitude: -32.4167},
+		Coordinates:  Coordinates{Latitude: -23.5333, Longitude: -46.6167},
 		Independent:  true,
 	},
 	{
@@ -621,7 +621,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"CAD"},
 		Languages:    []LanguageCode{"en", "fr"},
 		Capital:      "Ottawa",
-		Coordinates:  Coordinates{Latitude: 47.5667, Longitude: -52.7167},
+		Coordinates:  Coordinates{Latitude: 43.6500, Longitude: -79.3833},
 		Independent:  true,
 	},
 	{
@@ -1171,7 +1171,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"USD"},
 		Languages:    []LanguageCode{"en"},
 		Capital:      "Palikir",
-		Coordinates:  Coordinates{Latitude: 5.3167, Longitude: 162.9833},
+		Coordinates:  Coordinates{Latitude: 6.9667, Longitude: 158.2167},
 		Independent:  true,
 	},
 	{
@@ -2252,7 +2252,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"USD"},
 		Languages:    []LanguageCode{"en", "mh"},
 		Capital:      "Majuro",
-		Coordinates:  Coordinates{Latitude: 9.0833, Longitude: 167.3333},
+		Coordinates:  Coordinates{Latitude: 7.1500, Longitude: 171.2000},
 		Independent:  true,
 	},
 	{
@@ -2485,7 +2485,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"MYR"},
 		Languages:    []LanguageCode{"ms"},
 		Capital:      "Kuala Lumpur",
-		Coordinates:  Coordinates{Latitude: 1.5500, Longitude: 110.3333},
+		Coordinates:  Coordinates{Latitude: 3.1667, Longitude: 101.7000},
 		Independent:  true,
 	},
 	{
@@ -2991,7 +2991,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"RUB"},
 		Languages:    []LanguageCode{"ru"},
 		Capital:      "Moscow",
-		Coordinates:  Coordinates{Latitude: 54.7167, Longitude: 20.5000},
+		Coordinates:  Coordinates{Latitude: 55.7558, Longitude: 37.6178},
 		Independent:  true,
 	},
 	{
@@ -3671,7 +3671,7 @@ var allCountries = []Country{
 		Currencies:   []CurrencyCode{"UZS"},
 		Languages:    []LanguageCode{"uz"},
 		Capital:      "Tashkent",
-		Coordinates:  Coordinates{Latitude: 39.6667, Longitude: 66.8000},
+		Coordinates:  Coordinates{Latitude: 41.3333, Longitude: 69.3000},
 		Independent:  true,
 	},
 	{
