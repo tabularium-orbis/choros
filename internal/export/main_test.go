@@ -1,0 +1,176 @@
+package main
+
+import (
+	"archive/tar"
+	"bytes"
+	"compress/gzip"
+	"encoding/json"
+	"io"
+	"os"
+	"path/filepath"
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/tabularium-orbis/choros"
+	"github.com/tabularium-orbis/choros/currency"
+	"github.com/tabularium-orbis/choros/holidays"
+	"github.com/tabularium-orbis/choros/subdivision"
+)
+
+const testVersion = "v1.20261228.1"
+
+// exported writes a real archive and returns its members by name.
+func exported(t *testing.T) map[string][]byte {
+	t.Helper()
+	path, err := run("../..", testVersion, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	archive, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sum, err := os.ReadFile(path + ".sha256")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := digest(archive) + "  choros-data-" + testVersion + ".tar.gz\n"; string(sum) != want {
+		t.Errorf("checksum file = %q, want %q", sum, want)
+	}
+	gz, err := gzip.NewReader(bytes.NewReader(archive))
+	if err != nil {
+		t.Fatal(err)
+	}
+	members := map[string][]byte{}
+	for tr := tar.NewReader(gz); ; {
+		h, err := tr.Next()
+		if err == io.EOF {
+			return members
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		data, err := io.ReadAll(tr)
+		if err != nil {
+			t.Fatal(err)
+		}
+		members[strings.TrimPrefix(h.Name, "choros-data-"+testVersion+"/")] = data
+	}
+}
+
+func decode[T any](t *testing.T, data []byte) T {
+	t.Helper()
+	var v T
+	if err := json.Unmarshal(data, &v); err != nil {
+		t.Fatal(err)
+	}
+	return v
+}
+
+func TestManifest(t *testing.T) {
+	members := exported(t)
+	m := decode[manifest](t, members["manifest.json"])
+	if m.SchemaVersion != schemaVersion || m.DataVersion != testVersion {
+		t.Errorf("versions = %d, %q", m.SchemaVersion, m.DataVersion)
+	}
+	if m.Upstream.ISOCodesRef == "" || m.Upstream.CLDRRef == "" || m.Upstream.LibphonenumberRef == "" || m.Upstream.TZRef == "" {
+		t.Errorf("missing upstream revision: %+v", m.Upstream)
+	}
+	if len(m.Files) != len(members)-1 {
+		t.Errorf("manifest lists %d files, archive has %d besides the manifest", len(m.Files), len(members)-1)
+	}
+	for name, info := range m.Files {
+		if data := members[name]; digest(data) != info.SHA256 || len(data) != info.Size {
+			t.Errorf("%s does not match its manifest entry", name)
+		}
+	}
+}
+
+func TestArchiveIsReproducible(t *testing.T) {
+	if !reflect.DeepEqual(exported(t), exported(t)) {
+		t.Error("two exports differ")
+	}
+}
+
+func TestRunErrors(t *testing.T) {
+	for _, version := range []string{"", "latest", "v1.20261228", "v1.20261228.1/x"} {
+		if _, err := run("../..", version, t.TempDir()); err == nil {
+			t.Errorf("version %q accepted", version)
+		}
+	}
+	if _, err := run(t.TempDir(), testVersion, t.TempDir()); err == nil {
+		t.Error("missing repository files accepted")
+	}
+	occupied := filepath.Join(t.TempDir(), "file")
+	if err := os.WriteFile(occupied, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := run("../..", testVersion, occupied); err == nil {
+		t.Error("output path that is a file accepted")
+	}
+}
+
+func TestCatalogsRoundTrip(t *testing.T) {
+	members := exported(t)
+	if got := decode[[]choros.Country](t, members["countries.json"]); !reflect.DeepEqual(got, choros.All()) {
+		t.Error("countries.json differs from choros.All")
+	}
+	if got := decode[[]currency.Currency](t, members["currencies.json"]); !reflect.DeepEqual(got, currency.All()) {
+		t.Error("currencies.json differs from currency.All")
+	}
+	if got := decode[[]subdivision.Subdivision](t, members["subdivisions.json"]); !reflect.DeepEqual(got, subdivision.All()) {
+		t.Error("subdivisions.json differs from subdivision.All")
+	}
+}
+
+// TestCalendarsRoundTrip also checks that dropping the country and subdivision
+// from each entry loses nothing: they always match the calendar.
+func TestCalendarsRoundTrip(t *testing.T) {
+	cals := decode[[]calendar](t, exported(t)["holidays.json"])
+	if want := len(holidays.SupportedCountries()) + len(holidays.SupportedSubdivisions()); len(cals) != want {
+		t.Fatalf("%d calendars, want %d", len(cals), want)
+	}
+	for _, cal := range cals {
+		c := calendarFor(cal.Code)
+		if !reflect.DeepEqual(cal.Sources, c.Sources()) {
+			t.Errorf("%s: sources differ", cal.Code)
+		}
+		var years []int
+		for _, y := range cal.Years {
+			years = append(years, y.Year)
+			var got []holidays.Holiday
+			for _, h := range y.Holidays {
+				d, err := time.Parse(time.DateOnly, h.Date)
+				if err != nil {
+					t.Fatal(err)
+				}
+				full := holidays.Holiday{Date: d, Name: h.Name, Country: cal.Country, Subdivision: cal.Subdivision, Type: h.Type, Observed: h.Observed, Note: h.Note, Source: h.Source, Status: h.Status}
+				if h.EnglishName != full.EnglishName() {
+					t.Errorf("%s %s: English name %q", cal.Code, h.Date, h.EnglishName)
+				}
+				got = append(got, full)
+			}
+			if !reflect.DeepEqual(got, c.Holidays(y.Year)) {
+				t.Errorf("%s %d: holidays differ", cal.Code, y.Year)
+			}
+		}
+		if !slices.Equal(years, c.Coverage()) {
+			t.Errorf("%s: years = %v", cal.Code, years)
+		}
+	}
+}
+
+func TestWeekend(t *testing.T) {
+	for country, want := range map[choros.Alpha2][]string{
+		"BR": {"saturday", "sunday"},
+		"IN": {"sunday"},
+		"EG": {"friday", "saturday"},
+	} {
+		if got := weekend(country); !slices.Equal(got, want) {
+			t.Errorf("weekend(%s) = %v, want %v", country, got, want)
+		}
+	}
+}

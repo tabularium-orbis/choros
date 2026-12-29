@@ -12,6 +12,9 @@ generates its initial country and currency tables from the iso-codes snapshots
 below and carries the corresponding LGPL-2.1-or-later license text in its own
 repository.
 
+The [data export](data-export.md) contains data under
+the terms below. The archive includes this document and the license texts.
+
 ## Snapshot inventory
 
 | Snapshot files | Source and terms | Credit and conditions |
