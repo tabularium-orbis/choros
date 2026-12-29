@@ -5,6 +5,11 @@ This project uses CalVer tags (`v1.YYYYMMDD.N`).
 
 ## [Unreleased]
 
+## [v1.20261229.3] - 2026-12-29
+
+### Added
+- 136 conformance cases for ranked search (`search.countries`, `search.currencies`, and `search.timezones`) in `choros-data-<tag>.tar.gz`, using the existing `countries.json`, `currencies.json`, `timezones.json`, and `names.json` catalogs. The Go API is unchanged.
+
 ## [v1.20261229.2] - 2026-12-29
 
 ### Added
