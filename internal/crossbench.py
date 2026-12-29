@@ -586,7 +586,20 @@ def encode_base_conformance(cases: list[dict]) -> list[tuple[int, str, str, str,
     rows: list[tuple[int, str, str, str, int]] = []
     for entry in cases:
         fn = entry["function"]
-        if fn.startswith(("holidays.", "timezone.", "names.", "search.", "group.", "locale.")):
+        if fn.startswith(
+            (
+                "holidays.",
+                "timezone.",
+                "names.",
+                "search.",
+                "group.",
+                "locale.",
+                "geo.",
+                "historic.",
+                "preferences.",
+                "travel.",
+            )
+        ):
             continue
         if fn not in CONFORMANCE_OPS:
             raise ValueError(f"unsupported conformance function: {fn}")

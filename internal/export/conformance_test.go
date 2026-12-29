@@ -5,6 +5,7 @@ import (
 	"maps"
 	"math"
 	"reflect"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -14,6 +15,7 @@ import (
 	"github.com/tabularium-orbis/choros"
 	"github.com/tabularium-orbis/choros/currency"
 	"github.com/tabularium-orbis/choros/group"
+	"github.com/tabularium-orbis/choros/historic"
 	"github.com/tabularium-orbis/choros/holidays"
 	"github.com/tabularium-orbis/choros/internal/namedata"
 	"github.com/tabularium-orbis/choros/internal/textfold"
@@ -217,6 +219,24 @@ func TestKnownCases(t *testing.T) {
 		{Function: "search.languages", Args: []any{"por"}, Want: []any{"pt"}},
 		{Function: "search.scripts", Args: []any{"cirilico"}, Want: []any{"Cyrl", "Cyrs"}},
 		{Function: "search.groups", Args: []any{"Schengn"}, Want: []any{"SCHENGEN"}},
+		{Function: "geo.shares_border", Args: []any{"br", "ar"}, Want: true},
+		{Function: "geo.is_landlocked", Args: []any{"XK"}, Want: true},
+		{Function: "geo.nearest", Args: []any{35.6762, 139.6503}, Want: "JP"},
+		{Function: "geo.distance_km", Args: []any{"BV", "US"}, Want: nil},
+		{Function: "historic.by_code", Args: []any{"suhh"}, Want: "SUHH"},
+		{Function: "historic.by_former_alpha2", Args: []any{"cs"}, Want: []any{"CSHH", "CSXX"}},
+		{Function: "historic.by_successor", Args: []any{"rs"}, Want: []any{"CSXX", "YUCS"}},
+		{Function: "preferences.by_country", Args: []any{"br"}, Want: "BR"},
+		{Function: "preferences.is_weekend", Args: []any{"SA", "2024-03-01"}, Want: true},
+		{Function: "preferences.is_weekend", Args: []any{"AF", "2024-02-29"}, Want: true},
+		{Function: "preferences.is_weekend", Args: []any{"IN", "2024-03-02"}, Want: false},
+		{Function: "travel.by_country", Args: []any{"br"}, Want: "BR"},
+		{Function: "travel.is_emergency_number", Args: []any{" us ", "9-1\t1 "}, Want: true},
+		{Function: "travel.is_emergency_number", Args: []any{"CZ", "158"}, Want: true},
+		{Function: "travel.is_emergency_number", Args: []any{"GA", "1399"}, Want: true},
+		{Function: "travel.plug_details", Args: []any{"n"}, Want: "N"},
+		{Function: "travel.plug_description", Args: []any{"N", " PT_br "}, Want: "O pino de terra fica mais próximo da linha dos outros dois pinos do que no tipo J. No Brasil, a espessura dos pinos difere entre as versões de 10 A e 20 A."},
+		{Function: "travel.electrical_supplies", Args: []any{" br "}, Want: []any{[]any{127.0, 60.0}, []any{220.0, 60.0}}},
 	} {
 		if !slices.ContainsFunc(cases, func(c testCase) bool { return reflect.DeepEqual(c, want) }) {
 			t.Errorf("no exported case matches %+v", want)
@@ -229,7 +249,7 @@ func TestKnownCases(t *testing.T) {
 		}
 		seen[c.Function] = true
 	}
-	if len(seen) != 62 {
+	if len(seen) != 89 {
 		t.Errorf("%d functions covered: %v", len(seen), seen)
 	}
 }
@@ -999,5 +1019,360 @@ func TestSearchCasesFollowFromExport(t *testing.T) {
 	}
 	if checked < 180 {
 		t.Errorf("only %d search cases checked", checked)
+	}
+}
+
+func TestGeoCasesFollowFromExport(t *testing.T) {
+	members := exported(t)
+	geoCat := decode[geoCatalog](t, members["geo.json"])
+	countriesList := decode[[]exportedCountry](t, members["countries.json"])
+
+	byCode := make(map[string]exportedCountry, len(countriesList))
+	for _, c := range countriesList {
+		byCode[string(c.Alpha2)] = c
+	}
+	landlocked := make(map[string]bool, len(geoCat.Landlocked))
+	for _, cc := range geoCat.Landlocked {
+		landlocked[string(cc)] = true
+	}
+
+	checked := 0
+	for _, c := range decode[[]testCase](t, members["conformance.json"]) {
+		if !strings.HasPrefix(c.Function, "geo.") {
+			continue
+		}
+		checked++
+		var got any
+		switch c.Function {
+		case "geo.neighbors":
+			k := choros.Alpha2(textfold.Code(c.Args[0].(string)))
+			out := make([]any, len(geoCat.Borders[k]))
+			for i, cc := range geoCat.Borders[k] {
+				out[i] = string(cc)
+			}
+			got = out
+		case "geo.has_land_borders":
+			k := choros.Alpha2(textfold.Code(c.Args[0].(string)))
+			got = len(geoCat.Borders[k]) > 0
+		case "geo.is_landlocked":
+			got = landlocked[textfold.Code(c.Args[0].(string))]
+		case "geo.shares_border":
+			a := choros.Alpha2(textfold.Code(c.Args[0].(string)))
+			b := choros.Alpha2(textfold.Code(c.Args[1].(string)))
+			got = slices.Contains(geoCat.Borders[a], b)
+		case "geo.landlocked":
+			out := make([]any, len(geoCat.Landlocked))
+			for i, cc := range geoCat.Landlocked {
+				out[i] = string(cc)
+			}
+			got = out
+		case "geo.distance_km", "geo.distance_miles", "geo.bearing":
+			ca, okA := byCode[textfold.Code(c.Args[0].(string))]
+			cb, okB := byCode[textfold.Code(c.Args[1].(string))]
+			if okA && okB && ca.Coordinates != nil && cb.Coordinates != nil {
+				switch c.Function {
+				case "geo.distance_km":
+					got = ca.Coordinates.DistanceKm(*cb.Coordinates)
+				case "geo.distance_miles":
+					got = ca.Coordinates.DistanceMiles(*cb.Coordinates)
+				case "geo.bearing":
+					got = ca.Coordinates.Bearing(*cb.Coordinates)
+				}
+			}
+		case "geo.nearest":
+			lat, lon := c.Args[0].(float64), c.Args[1].(float64)
+			if math.Abs(lat) <= 90 && math.Abs(lon) <= 180 {
+				p := choros.Coordinates{Latitude: lat, Longitude: lon}
+				best := ""
+				bestDist := math.MaxFloat64
+				for _, entry := range countriesList {
+					if entry.Coordinates == nil {
+						continue
+					}
+					if d := p.DistanceKm(*entry.Coordinates); d < bestDist {
+						bestDist = d
+						best = string(entry.Alpha2)
+					}
+				}
+				got = best
+			}
+		default:
+			t.Fatalf("unhandled geo function %s", c.Function)
+		}
+		if !reflect.DeepEqual(got, c.Want) {
+			t.Errorf("%s%v = %#v, want %#v", c.Function, c.Args, got, c.Want)
+		}
+	}
+	if checked < 70 {
+		t.Errorf("only %d geo cases checked", checked)
+	}
+}
+
+func TestHistoricCasesFollowFromExport(t *testing.T) {
+	members := exported(t)
+	all := decode[[]historic.Country](t, members["historic.json"])
+	byCode := make(map[string]historic.Country, len(all))
+	byFormer := make(map[string][]any)
+	bySucc := make(map[string][]any)
+	for _, h := range all {
+		byCode[string(h.Code)] = h
+		byFormer[h.Alpha2] = append(byFormer[h.Alpha2], string(h.Code))
+		for _, succ := range h.Successors {
+			bySucc[string(succ)] = append(bySucc[string(succ)], string(h.Code))
+		}
+	}
+
+	checked := 0
+	for _, c := range decode[[]testCase](t, members["conformance.json"]) {
+		if !strings.HasPrefix(c.Function, "historic.") {
+			continue
+		}
+		checked++
+		var got any
+		switch c.Function {
+		case "historic.by_code":
+			if h, ok := byCode[textfold.Code(c.Args[0].(string))]; ok {
+				got = string(h.Code)
+			}
+		case "historic.by_former_alpha2":
+			if list := byFormer[textfold.Code(c.Args[0].(string))]; list != nil {
+				got = list
+			} else {
+				got = []any{}
+			}
+		case "historic.by_successor":
+			if list := bySucc[textfold.Code(c.Args[0].(string))]; list != nil {
+				got = list
+			} else {
+				got = []any{}
+			}
+		default:
+			t.Fatalf("unhandled historic function %s", c.Function)
+		}
+		if !reflect.DeepEqual(got, c.Want) {
+			t.Errorf("%s%v = %#v, want %#v", c.Function, c.Args, got, c.Want)
+		}
+	}
+	if checked < 40 {
+		t.Errorf("only %d historic cases checked", checked)
+	}
+}
+
+func TestPreferencesCasesFollowFromExport(t *testing.T) {
+	members := exported(t)
+	all := decode[[]exportedPreference](t, members["preferences.json"])
+	parseWeekday := func(name string) time.Weekday {
+		for wd := time.Sunday; wd <= time.Saturday; wd++ {
+			if weekdayName(wd) == name {
+				return wd
+			}
+		}
+		t.Fatalf("unknown weekday %q", name)
+		return time.Sunday
+	}
+	byCountry := make(map[string]exportedPreference, len(all))
+	for _, p := range all {
+		byCountry[string(p.Country)] = p
+	}
+	isWeekend := func(country string, d time.Time) bool {
+		start, end := time.Saturday, time.Sunday
+		if p, ok := byCountry[textfold.Code(country)]; ok {
+			start = parseWeekday(p.WeekendStart)
+			end = parseWeekday(p.WeekendEnd)
+		}
+		length := int((end-start+7)%7) + 1
+		return int((d.Weekday()-start+7)%7) < length
+	}
+	at := func(s string) time.Time {
+		d, err := time.Parse(time.DateOnly, s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return d
+	}
+
+	checked := 0
+	for _, c := range decode[[]testCase](t, members["conformance.json"]) {
+		if !strings.HasPrefix(c.Function, "preferences.") {
+			continue
+		}
+		checked++
+		var got any
+		switch c.Function {
+		case "preferences.by_country":
+			if p, ok := byCountry[textfold.Code(c.Args[0].(string))]; ok {
+				got = string(p.Country)
+			}
+		case "preferences.is_weekend":
+			got = isWeekend(c.Args[0].(string), at(c.Args[1].(string)))
+		case "preferences.is_business_day":
+			got = !isWeekend(c.Args[0].(string), at(c.Args[1].(string)))
+		case "preferences.next_business_day":
+			d := at(c.Args[1].(string)).AddDate(0, 0, 1)
+			for isWeekend(c.Args[0].(string), d) {
+				d = d.AddDate(0, 0, 1)
+			}
+			got = day(d)
+		case "preferences.add_business_days":
+			d, n := at(c.Args[1].(string)), int(c.Args[2].(float64))
+			step := 1
+			if n < 0 {
+				step = -1
+			}
+			for n != 0 {
+				d = d.AddDate(0, 0, step)
+				if !isWeekend(c.Args[0].(string), d) {
+					n -= step
+				}
+			}
+			got = day(d)
+		case "preferences.business_days_between":
+			a, b := at(c.Args[1].(string)), at(c.Args[2].(string))
+			sign := 1.0
+			if b.Before(a) {
+				a, b, sign = b, a, -1.0
+			}
+			total := 0.0
+			for d := a; d.Before(b); d = d.AddDate(0, 0, 1) {
+				if !isWeekend(c.Args[0].(string), d) {
+					total++
+				}
+			}
+			got = sign * total
+		default:
+			t.Fatalf("unhandled preferences function %s", c.Function)
+		}
+		if !reflect.DeepEqual(got, c.Want) {
+			t.Errorf("%s%v = %#v, want %#v", c.Function, c.Args, got, c.Want)
+		}
+	}
+	if checked < 250 {
+		t.Errorf("only %d preferences cases checked", checked)
+	}
+}
+
+func TestTravelCasesFollowFromExport(t *testing.T) {
+	members := exported(t)
+	cat := decode[travelCatalog](t, members["travel.json"])
+	byCountry := make(map[string]exportedTravelInfo, len(cat.Countries))
+	byDriving := make(map[string][]any)
+	byPlug := make(map[string][]any)
+	for _, info := range cat.Countries {
+		cc := string(info.Country)
+		byCountry[cc] = info
+		if info.DrivingSide != "" {
+			byDriving[string(info.DrivingSide)] = append(byDriving[string(info.DrivingSide)], cc)
+		}
+		for _, pt := range info.PlugTypes {
+			byPlug[string(pt)] = append(byPlug[string(pt)], cc)
+		}
+	}
+	plugByType := make(map[string]exportedPlugInfo, len(cat.Plugs))
+	for _, p := range cat.Plugs {
+		plugByType[string(p.Type)] = p
+	}
+	socketByType := make(map[string]exportedSocketInfo, len(cat.Sockets))
+	for _, s := range cat.Sockets {
+		socketByType[string(s.Type)] = s
+	}
+
+	checked := 0
+	for _, c := range decode[[]testCase](t, members["conformance.json"]) {
+		if !strings.HasPrefix(c.Function, "travel.") {
+			continue
+		}
+		checked++
+		var got any
+		switch c.Function {
+		case "travel.by_country":
+			if info, ok := byCountry[textfold.Code(c.Args[0].(string))]; ok {
+				got = string(info.Country)
+			}
+		case "travel.by_driving_side":
+			k := textfold.LowerASCII(strings.TrimSpace(c.Args[0].(string)))
+			if list := byDriving[k]; list != nil {
+				got = list
+			} else {
+				got = []any{}
+			}
+		case "travel.by_plug_type":
+			k := textfold.Code(c.Args[0].(string))
+			if list := byPlug[k]; list != nil {
+				got = list
+			} else {
+				got = []any{}
+			}
+		case "travel.plug_details":
+			if p, ok := plugByType[textfold.Code(c.Args[0].(string))]; ok {
+				got = string(p.Type)
+			}
+		case "travel.plug_description":
+			if p, ok := plugByType[textfold.Code(c.Args[0].(string))]; ok {
+				lang := strings.TrimSpace(c.Args[1].(string))
+				if i := strings.IndexAny(lang, "-_"); i >= 0 {
+					lang = lang[:i]
+				}
+				if d, ok := p.Descriptions[textfold.LowerASCII(lang)]; ok {
+					got = d
+				}
+			}
+		case "travel.socket_details":
+			if s, ok := socketByType[textfold.Code(c.Args[0].(string))]; ok {
+				accepts := make([]any, len(s.Accepts))
+				for i, p := range s.Accepts {
+					accepts[i] = string(p)
+				}
+				vdep := make([]any, len(s.VariantDependent))
+				for i, p := range s.VariantDependent {
+					vdep[i] = string(p)
+				}
+				got = map[string]any{"accepts": accepts, "variant_dependent": vdep}
+			}
+		case "travel.is_emergency_number":
+			matched := false
+			if info, ok := byCountry[textfold.Code(c.Args[0].(string))]; ok && info.EmergencyPattern != "" {
+				raw := c.Args[1].(string)
+				var digits strings.Builder
+				valid := true
+				for i := range len(raw) {
+					ch := raw[i]
+					if ch >= '0' && ch <= '9' {
+						digits.WriteByte(ch)
+					} else if ch != ' ' && ch != '-' && ch != '\t' {
+						valid = false
+						break
+					}
+				}
+				if valid && digits.Len() > 0 {
+					re := regexp.MustCompile("^(?:" + info.EmergencyPattern + ")$")
+					matched = re.MatchString(digits.String())
+				}
+			}
+			got = matched
+		case "travel.electrical_supplies":
+			out := []any{}
+			if info, ok := byCountry[textfold.Code(c.Args[0].(string))]; ok {
+				for _, sup := range info.ElectricalSupplies {
+					out = append(out, []any{float64(sup.Voltage), float64(sup.Frequency)})
+				}
+			}
+			got = out
+		case "travel.plug_usages":
+			out := []any{}
+			if info, ok := byCountry[textfold.Code(c.Args[0].(string))]; ok {
+				for _, u := range info.PlugUsages {
+					out = append(out, []any{string(u.Type), string(u.Status)})
+				}
+			}
+			got = out
+		default:
+			t.Fatalf("unhandled travel function %s", c.Function)
+		}
+		if !reflect.DeepEqual(got, c.Want) {
+			t.Errorf("%s%v = %#v, want %#v", c.Function, c.Args, got, c.Want)
+		}
+	}
+	if checked < 100 {
+		t.Errorf("only %d travel cases checked", checked)
 	}
 }

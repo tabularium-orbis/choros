@@ -6,13 +6,17 @@ import (
 
 	"github.com/tabularium-orbis/choros"
 	"github.com/tabularium-orbis/choros/currency"
+	"github.com/tabularium-orbis/choros/geo"
 	"github.com/tabularium-orbis/choros/group"
+	"github.com/tabularium-orbis/choros/historic"
 	"github.com/tabularium-orbis/choros/holidays"
 	"github.com/tabularium-orbis/choros/locale"
 	"github.com/tabularium-orbis/choros/names"
+	"github.com/tabularium-orbis/choros/preferences"
 	"github.com/tabularium-orbis/choros/search"
 	"github.com/tabularium-orbis/choros/subdivision"
 	"github.com/tabularium-orbis/choros/timezone"
+	"github.com/tabularium-orbis/choros/travel"
 )
 
 // testCase records one call and its result in this module. Want is null when a
@@ -52,6 +56,10 @@ func conformance() []testCase {
 	s.timezones()
 	s.groups()
 	s.locales()
+	s.geo()
+	s.historic()
+	s.preferences()
+	s.travel()
 	s.localizedNames()
 	s.search()
 	return s
@@ -610,5 +618,208 @@ func (s *suite) search() {
 			out[i] = string(g.Code)
 		}
 		s.add("search.groups", out, q)
+	}
+}
+
+func (s *suite) geo() {
+	for _, in := range []string{"BR", "br", " US ", "JP", "IS", "CH", "XK", "AQ", "ZZ", "", "ß", "ıN"} {
+		neighbors := geo.Neighbors(choros.Alpha2(in))
+		out := make([]string, len(neighbors))
+		for i, cc := range neighbors {
+			out[i] = string(cc)
+		}
+		s.add("geo.neighbors", out, in)
+		s.add("geo.has_land_borders", geo.HasLandBorders(choros.Alpha2(in)), in)
+		s.add("geo.is_landlocked", geo.IsLandlocked(choros.Alpha2(in)), in)
+	}
+	for _, pair := range [][2]string{
+		{"BR", "AR"}, {"br", "ar"}, {"AR", "BR"}, {"BR", "CL"}, {"BR", "BR"},
+		{"US", "CA"}, {"GB", "IE"}, {"JP", "KR"}, {"ZZ", "BR"}, {"ß", "BR"},
+	} {
+		s.add("geo.shares_border", geo.SharesBorder(choros.Alpha2(pair[0]), choros.Alpha2(pair[1])), pair[0], pair[1])
+	}
+	ll := geo.Landlocked()
+	llOut := make([]string, len(ll))
+	for i, cc := range ll {
+		llOut[i] = string(cc)
+	}
+	s.add("geo.landlocked", llOut)
+
+	for _, pair := range [][2]string{
+		{"GB", "FR"}, {"gb", " fr "}, {"BR", "JP"}, {"NO", "DE"}, {"BR", "BR"},
+		{"BV", "US"}, {"HM", "AU"}, {"ZZ", "BR"}, {"", "BR"}, {"ß", "BR"},
+	} {
+		if km, ok := geo.DistanceKm(choros.Alpha2(pair[0]), choros.Alpha2(pair[1])); ok {
+			s.add("geo.distance_km", km, pair[0], pair[1])
+		} else {
+			s.add("geo.distance_km", nil, pair[0], pair[1])
+		}
+		if mi, ok := geo.DistanceMiles(choros.Alpha2(pair[0]), choros.Alpha2(pair[1])); ok {
+			s.add("geo.distance_miles", mi, pair[0], pair[1])
+		} else {
+			s.add("geo.distance_miles", nil, pair[0], pair[1])
+		}
+		if brng, ok := geo.Bearing(choros.Alpha2(pair[0]), choros.Alpha2(pair[1])); ok {
+			s.add("geo.bearing", brng, pair[0], pair[1])
+		} else {
+			s.add("geo.bearing", nil, pair[0], pair[1])
+		}
+	}
+	for _, coords := range []choros.Coordinates{
+		{Latitude: -23.5505, Longitude: -46.6333}, // São Paulo -> BR
+		{Latitude: 35.6762, Longitude: 139.6503},  // Tokyo -> JP
+		{Latitude: 59.9139, Longitude: 10.7522},   // Oslo -> NO
+		{Latitude: 40.7128, Longitude: -74.0060},  // New York -> US
+		{Latitude: 51.5074, Longitude: -0.1278},   // London -> GB
+		{Latitude: 0, Longitude: 0},               // Gulf of Guinea
+		{Latitude: 91, Longitude: 0},              // Invalid lat
+		{Latitude: -91, Longitude: 0},             // Invalid lat
+		{Latitude: 0, Longitude: 181},             // Invalid lon
+		{Latitude: 0, Longitude: -181},            // Invalid lon
+	} {
+		c, _ := geo.Nearest(coords)
+		s.lookup("geo.nearest", string(c.Alpha2), c.Alpha2 != "", coords.Latitude, coords.Longitude)
+	}
+}
+
+func (s *suite) historic() {
+	for _, in := range codeInputs("SUHH", "YUCS", "CSHH", "ANHH", "ZRCD") {
+		h, ok := historic.ByCode(historic.Code(in))
+		s.lookup("historic.by_code", string(h.Code), ok, in)
+	}
+	for _, in := range []string{"CS", "cs", " SU ", "YU", "AN", "BR", "ZZ", "", "ß", "ıN"} {
+		entries := historic.ByFormerAlpha2(in)
+		out := make([]string, len(entries))
+		for i, h := range entries {
+			out[i] = string(h.Code)
+		}
+		s.add("historic.by_former_alpha2", out, in)
+	}
+	for _, in := range []string{"RU", "rs", " UM ", "CZ", "AQ", "BY", "US", "ZZ", "", "ß", "ıN"} {
+		entries := historic.BySuccessor(choros.Alpha2(in))
+		out := make([]string, len(entries))
+		for i, h := range entries {
+			out[i] = string(h.Code)
+		}
+		s.add("historic.by_successor", out, in)
+	}
+}
+
+func (s *suite) preferences() {
+	for _, in := range codeInputs("BR", "US", "GB", "AE", "AF", "IN", "EG", "JP") {
+		p, ok := preferences.ByCountry(choros.Alpha2(in))
+		s.lookup("preferences.by_country", string(p.Country), ok, in)
+	}
+	// Cover all weekend patterns: Sat/Sun (BR, US), Fri/Sat (SA, EG), Thu/Fri (AF),
+	// Sun-only (IN), and unknown country fallback to Sat/Sun (ZZ, "").
+	base := date(2024, 2, 26) // Monday in a leap week
+	for _, country := range []string{"BR", "us", "SA", "AF", "IN", "ZZ", ""} {
+		for offset := range 7 {
+			d := base.AddDate(0, 0, offset)
+			s.add("preferences.is_weekend", preferences.IsWeekend(choros.Alpha2(country), d), country, day(d))
+			s.add("preferences.is_business_day", preferences.IsBusinessDay(choros.Alpha2(country), d), country, day(d))
+		}
+		for _, start := range []time.Time{date(2024, 2, 28), date(2024, 3, 1), date(2024, 3, 2)} {
+			s.add("preferences.next_business_day", day(preferences.NextBusinessDay(choros.Alpha2(country), start)), country, day(start))
+			for _, n := range []int{-10, -5, -1, 0, 1, 5, 10} {
+				s.add("preferences.add_business_days", day(preferences.AddBusinessDays(choros.Alpha2(country), start, n)), country, day(start), n)
+			}
+		}
+		for _, span := range [][2]time.Time{
+			{date(2024, 2, 26), date(2024, 2, 26)},
+			{date(2024, 2, 26), date(2024, 3, 4)},
+			{date(2024, 3, 4), date(2024, 2, 26)},
+			{date(2024, 2, 28), date(2024, 3, 15)},
+		} {
+			s.add("preferences.business_days_between", preferences.BusinessDaysBetween(choros.Alpha2(country), span[0], span[1]), country, day(span[0]), day(span[1]))
+		}
+	}
+}
+
+func (s *suite) travel() {
+	for _, in := range codeInputs("BR", "US", "GB", "JP", "ZA", "DK") {
+		info, ok := travel.ByCountry(choros.Alpha2(in))
+		s.lookup("travel.by_country", string(info.Country), ok, in)
+	}
+	for _, side := range []string{"left", "RIGHT", " left ", "middle", ""} {
+		entries := travel.ByDrivingSide(travel.DrivingSide(side))
+		out := make([]string, len(entries))
+		for i, info := range entries {
+			out[i] = string(info.Country)
+		}
+		s.add("travel.by_driving_side", out, side)
+	}
+	for _, plug := range []string{"A", "n", " G ", "C", "O", "Z", "", "ı", "AA"} {
+		entries := travel.ByPlugType(travel.PlugType(plug))
+		out := make([]string, len(entries))
+		for i, info := range entries {
+			out[i] = string(info.Country)
+		}
+		s.add("travel.by_plug_type", out, plug)
+
+		pInfo, ok := travel.PlugDetails(travel.PlugType(plug))
+		s.lookup("travel.plug_details", string(pInfo.Type), ok, plug)
+
+		sInfo, ok := travel.SocketDetails(travel.PlugType(plug))
+		if ok {
+			accepts := make([]string, len(sInfo.Accepts))
+			for i, p := range sInfo.Accepts {
+				accepts[i] = string(p)
+			}
+			variantDep := make([]string, len(sInfo.VariantDependent))
+			for i, p := range sInfo.VariantDependent {
+				variantDep[i] = string(p)
+			}
+			s.add("travel.socket_details", map[string]any{
+				"accepts":           accepts,
+				"variant_dependent": variantDep,
+			}, plug)
+		} else {
+			s.add("travel.socket_details", nil, plug)
+		}
+	}
+	for _, tc := range [][2]string{
+		{"A", "en"}, {"N", "pt-BR"}, {"N", " PT_br "}, {"J", "es-MX"}, {"G", "en-GB"},
+		{"c", "pt"}, {"o", "es"}, {"J", "fr"}, {"Z", "pt"}, {"A", ""},
+	} {
+		desc, ok := travel.PlugDescription(travel.PlugType(tc[0]), tc[1])
+		s.lookup("travel.plug_description", desc, ok, tc[0], tc[1])
+	}
+	for _, tc := range [][2]string{
+		{"BR", "190"}, {"BR", "192"}, {"BR", "193"}, {"BR", "911"}, {"BR", "+190"},
+		{"US", "911"}, {" us ", "9-1\t1 "}, {"US", "9110"}, {"US", "9.11"}, {"US", "911\n"},
+		{"US", "９１１"}, {"US", ""}, {"US", " -\t"},
+		{"GB", "999"}, {"GB", "112"}, {"GB", "101"},
+		{"JP", "110"}, {"JP", "119"},
+		{"AU", "000"}, {"AU", "106"}, {"AU", "112"},
+		{"CZ", "150"}, {"CZ", "158"}, {"CZ", "112"}, {"CZ", "160"},
+		{"GA", "1300"}, {"GA", "1399"}, {"GA", "1730"}, {"GA", "18"}, {"GA", "130"},
+		{"ZZ", "911"}, {"", "911"},
+	} {
+		s.add("travel.is_emergency_number", travel.IsEmergencyNumber(choros.Alpha2(tc[0]), tc[1]), tc[0], tc[1])
+	}
+	for _, in := range []string{"BR", " br ", "CU", "JP", "US", "GB", "ZZ", ""} {
+		supplies := travel.ElectricalSupplies(choros.Alpha2(in))
+		out := make([][2]int, len(supplies))
+		for i, sup := range supplies {
+			out[i] = [2]int{sup.Voltage, sup.Frequency}
+		}
+		s.add("travel.electrical_supplies", out, in)
+
+		usages := travel.PlugUsages(choros.Alpha2(in))
+		uOut := make([][2]string, len(usages))
+		for i, u := range usages {
+			uOut[i] = [2]string{string(u.Type), string(u.Status)}
+		}
+		s.add("travel.plug_usages", uOut, in)
+	}
+	// Also test countries with specific plug usage statuses (mandatory/permitted/standardized/legacy/reported).
+	for _, in := range []string{"ZA", "DK", "CH", "DE", "AD"} {
+		usages := travel.PlugUsages(choros.Alpha2(in))
+		uOut := make([][2]string, len(usages))
+		for i, u := range usages {
+			uOut[i] = [2]string{string(u.Type), string(u.Status)}
+		}
+		s.add("travel.plug_usages", uOut, in)
 	}
 }

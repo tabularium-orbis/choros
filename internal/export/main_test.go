@@ -18,11 +18,15 @@ import (
 
 	"github.com/tabularium-orbis/choros"
 	"github.com/tabularium-orbis/choros/currency"
+	"github.com/tabularium-orbis/choros/geo"
 	"github.com/tabularium-orbis/choros/group"
+	"github.com/tabularium-orbis/choros/historic"
 	"github.com/tabularium-orbis/choros/holidays"
 	"github.com/tabularium-orbis/choros/locale"
+	"github.com/tabularium-orbis/choros/preferences"
 	"github.com/tabularium-orbis/choros/subdivision"
 	"github.com/tabularium-orbis/choros/timezone"
+	"github.com/tabularium-orbis/choros/travel"
 )
 
 const testVersion = "v1.20261228.1"
@@ -373,6 +377,98 @@ func TestLocalesRoundTrip(t *testing.T) {
 		got := cat.SpokenByCountry[c.Alpha2]
 		if !reflect.DeepEqual(got, want) {
 			t.Errorf("spoken_by_country[%s] = %+v, want %+v", c.Alpha2, got, want)
+		}
+	}
+}
+
+func TestGeoRoundTrip(t *testing.T) {
+	cat := decode[geoCatalog](t, exported(t)["geo.json"])
+	if !slices.Equal(cat.Landlocked, geo.Landlocked()) {
+		t.Error("geo.json landlocked differs from geo.Landlocked")
+	}
+	for _, c := range choros.All() {
+		want := geo.Neighbors(c.Alpha2)
+		got := cat.Borders[c.Alpha2]
+		if !slices.Equal(got, want) {
+			t.Errorf("geo.json borders[%s] = %v, want %v", c.Alpha2, got, want)
+		}
+	}
+}
+
+func TestHistoricRoundTrip(t *testing.T) {
+	got := decode[[]historic.Country](t, exported(t)["historic.json"])
+	if !reflect.DeepEqual(got, historic.All()) {
+		t.Error("historic.json differs from historic.All")
+	}
+}
+
+func TestPreferencesRoundTrip(t *testing.T) {
+	got := decode[[]exportedPreference](t, exported(t)["preferences.json"])
+	want := preferences.All()
+	if len(got) != len(want) {
+		t.Fatalf("%d preferences exported, want %d", len(got), len(want))
+	}
+	for i, w := range want {
+		g := got[i]
+		if g.Country != w.Country ||
+			g.PreferredLanguage != w.PreferredLanguage ||
+			g.MeasurementSystem != w.MeasurementSystem ||
+			g.TemperatureUnit != w.TemperatureUnit ||
+			g.PaperSize != w.PaperSize ||
+			g.CurrencyPattern != w.CurrencyPattern ||
+			g.DecimalSeparator != w.DecimalSeparator ||
+			g.GroupSeparator != w.GroupSeparator ||
+			g.HourCycle != w.HourCycle ||
+			g.DateOrder != w.DateOrder ||
+			g.DateFormat != w.DateFormat ||
+			g.Calendar != w.Calendar ||
+			g.NumberingSystem != w.NumberingSystem ||
+			g.FirstDayOfWeek != weekdayName(w.FirstDayOfWeek) ||
+			g.WeekendStart != weekdayName(w.WeekendStart) ||
+			g.WeekendEnd != weekdayName(w.WeekendEnd) {
+			t.Errorf("preferences[%d] = %+v, want %+v", i, g, w)
+		}
+	}
+}
+
+func TestTravelRoundTrip(t *testing.T) {
+	cat := decode[travelCatalog](t, exported(t)["travel.json"])
+	want := travel.All()
+	if len(cat.Countries) != len(want) {
+		t.Fatalf("%d travel entries exported, want %d", len(cat.Countries), len(want))
+	}
+	for i, w := range want {
+		g := cat.Countries[i]
+		if !reflect.DeepEqual(g.Info, w) {
+			t.Errorf("travel[%s] info = %+v, want %+v", w.Country, g.Info, w)
+		}
+		if !slices.Equal(g.ElectricalSupplies, travel.ElectricalSupplies(w.Country)) {
+			t.Errorf("travel[%s] supplies = %v, want %v", w.Country, g.ElectricalSupplies, travel.ElectricalSupplies(w.Country))
+		}
+		if !slices.Equal(g.PlugUsages, travel.PlugUsages(w.Country)) {
+			t.Errorf("travel[%s] usages = %v, want %v", w.Country, g.PlugUsages, travel.PlugUsages(w.Country))
+		}
+	}
+	if len(cat.Plugs) != 15 || len(cat.Sockets) != 15 {
+		t.Fatalf("plugs=%d sockets=%d, want 15/15", len(cat.Plugs), len(cat.Sockets))
+	}
+	for i, letter := range "ABCDEFGHIJKLMNO" {
+		pt := travel.PlugType(string(letter))
+		pWant, _ := travel.PlugDetails(pt)
+		pGot := cat.Plugs[i]
+		if pGot.Type != pWant.Type || pGot.Description != pWant.Description || !slices.Equal(pGot.Variants, pWant.Variants) {
+			t.Errorf("plug %s = %+v, want %+v", pt, pGot, pWant)
+		}
+		for _, lang := range []string{"en", "pt", "es"} {
+			dWant, _ := travel.PlugDescription(pt, lang)
+			if pGot.Descriptions[lang] != dWant {
+				t.Errorf("plug %s[%s] = %q, want %q", pt, lang, pGot.Descriptions[lang], dWant)
+			}
+		}
+		sWant, _ := travel.SocketDetails(pt)
+		sGot := cat.Sockets[i]
+		if sGot.Type != sWant.Type || !slices.Equal(sGot.Accepts, sWant.Accepts) || !slices.Equal(sGot.VariantDependent, sWant.VariantDependent) {
+			t.Errorf("socket %s = %+v, want %+v", pt, sGot, sWant)
 		}
 	}
 }

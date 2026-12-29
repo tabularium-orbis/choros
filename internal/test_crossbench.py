@@ -43,6 +43,10 @@ class CrossBenchTests(unittest.TestCase):
             {"function": "search.countries", "args": ["Brazli"], "want": ["BR"]},
             {"function": "group.by_code", "args": ["EU"], "want": "EU"},
             {"function": "locale.by_language", "args": ["por"], "want": "pt"},
+            {"function": "geo.shares_border", "args": ["BR", "AR"], "want": True},
+            {"function": "historic.by_code", "args": ["SUHH"], "want": "SUHH"},
+            {"function": "preferences.by_country", "args": ["BR"], "want": "BR"},
+            {"function": "travel.by_country", "args": ["BR"], "want": "BR"},
         ]
         rows = crossbench.encode_base_conformance(sample)
         self.assertEqual(
