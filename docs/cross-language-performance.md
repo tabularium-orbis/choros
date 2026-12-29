@@ -19,9 +19,9 @@
   - `currency`: `by_code`, `by_numeric`, `by_name` (with active-country disambiguation).
   - `subdivision`: `by_code`, `by_country`, `by_name` (exact & bracket/comma partial), `top_level`, `children`, `by_category`.
   - `conformance.base`: full non-holiday conformance suite in one batch iteration.
-- **Phase 2 — Holidays and business days (`--suite holidays`, staged in harness):**
-  - `holidays.is_holiday`, `holidays.is_business_day`, `holidays.business_days_between`, `holidays.add_business_days`, `holidays.next_holiday`, plus `conformance.holidays` (from `conformance.json`).
-  - Active for Go today (`--langs go --suite holidays`); `crossbench.py` automatically enables Rust (`src/holidays.rs`) and Python (`src/choros/holidays.py`) once those modules land.
+- **Phase 2 — Holidays and business days (`--suite holidays`, implemented):**
+  - `holidays.is_holiday`, `holidays.is_business_day`, `holidays.business_days_between`, `holidays.add_business_days`, `holidays.next_holiday`, plus `conformance.holidays` (all 2,187 holiday vectors from `conformance.json`).
+  - Active across Go, Rust, and Python (`--suite holidays` or `--suite all`); auto-skips checkouts without a `holidays` module.
 - **Phase 3 — Extended catalogs (future parity):**
   - `names` & `search` (cold index build vs warm ranked query, mirroring [docs/performance.md](performance.md)), `phone` (`ParseE164`, formatting), `address` (postal regex validation & rendering), `timezone`, `geo` (`SharesBorder`, `Nearest`), `group`, `locale`, `preferences`, and `travel`.
 
@@ -87,3 +87,30 @@ Measured on Linux amd64 (Go 1.27.5, `rustc` 1.100.1, Python 3.15.3), 7 fresh-pro
 - **Startup vs warm dict trade-off:** Go and Rust both initialize with **0 B heap / 0 µs** via static `.rodata` tables. Python spends ~16 ms / 1.58 MiB importing `country`/`currency` (and ~22 ms / 3.06 MiB when `subdivision` is loaded — down from ~128 ms after replacing repeated tuple concatenation with list accumulation), buying ~105–216 ns `O(1)` dict lookups on warm code queries.
 - **Impact of static indexing in `choros-rs`:** Generating sorted static code and pre-folded name tables plus zero-allocation ASCII comparisons cut `choros-rs` `conformance.base` from `17.65 ms` (134,985 allocations) to **`176.3 µs`** (1,169 allocations — a **100× speedup**), dropped every code and `subdivision.{by_code,by_country,top_level,children}` lookup to **0 B / 0 allocations** (`24–64 ns`), and kept consumer binary sizes unchanged (`0 B` delta on `country`, `subdivision`, and `base_all`).
 - **Defensive copy cost in Go:** Go clones returned slices (`slices.Clone` on `Country`, `Currency`, and `subdivision.ByCountry`), accounting for its small per-call allocations (`72 B` on `ByAlpha2`, `2,304 B` on `subdivision.ByCountry("BR")`), whereas Rust returns zero-copy `&'static` borrows and `impl Iterator` views (`50–64 ns`) and Python returns frozen `tuple`/`@dataclass(frozen=True, slots=True)` singletons.
+
+## Holiday snapshot (`v1.20261229.0`, `0.2.0` candidates)
+
+Measured on the same machine (Go 1.27.5, `rustc` 1.100.1, Python 3.15.3), 7 fresh-process trials (`python3 -B internal/crossbench.py --suite holidays --trials 7 --require-all`):
+
+### Holidays consumer footprint
+
+| Consumer | Language | Artifact (B) | Delta over baseline (B) | Init (µs) | Init heap (B) |
+|---|---|---:|---:|---:|---:|
+| `holidays` | go | 2,850,976 | 1,634,304 | 0 | 0 |
+| `holidays` | rust | 2,188,928 | 1,855,488 | 0 | 0 |
+| `holidays` | python | 2,571,787 | 2,571,787 | 289,724 | 3,167,848 |
+
+Non-holiday consumers (`country`, `currency`, `subdivision`, `base_all`) remained unchanged (`0 B` binary delta in Go and Rust; lazy import keeps `choros.holidays` unloaded in Python).
+
+### Holiday latency and heap allocations
+
+| Case | go cold | go warm | go warm B (allocs) | rust cold | rust warm | rust warm B (allocs) | python cold | python warm |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `holidays.is_holiday` | 1.93 µs | 141 ns | 0 (0) | 962 ns | 41 ns | 0 (0) | 14.2 µs | 644 ns |
+| `holidays.is_business_day` | 3.91 µs | 256 ns | 0 (0) | 961 ns | 48 ns | 0 (0) | 22.8 µs | 1.36 µs |
+| `holidays.business_days_between` | 6.68 µs | 1.03 µs | 0 (0) | 1.09 µs | 119 ns | 0 (0) | 36.8 µs | 3.51 µs |
+| `holidays.add_business_days` | 11.6 µs | 7.22 µs | 0 (0) | 2.56 µs | 1.58 µs | 0 (0) | 58.8 µs | 30.9 µs |
+| `holidays.next_holiday` | 5.52 µs | 283 ns | 0 (0) | 942 ns | 55 ns | 0 (0) | 15.6 µs | 1.07 µs |
+| `conformance.holidays` | 1.89 ms | 1.87 ms | 73,891 (2735) | 308.4 µs | 278.9 µs | 0 (0) | 7.10 ms | 6.91 ms |
+
+- **Zero-allocation holiday math in Rust:** Pre-built static `Holiday` tables, O(1) weekday bitmasks, and a `Copy` `NoCoverage` value type allow Rust to run all 2,187 `conformance.holidays` cases in **`278.9 µs` with 0 heap allocations** (6.7× faster than Go's `1.87 ms`, where Go allocates on `fmt.Errorf` error wrapping for uncovered-year paths, and 24.8× faster than Python's `6.91 ms`).
