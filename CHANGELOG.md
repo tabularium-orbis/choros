@@ -5,6 +5,8 @@ This project uses CalVer tags (`v1.YYYYMMDD.N`).
 
 ## [Unreleased]
 
+## [v1.20261228.2] - 2026-12-28
+
 ### Added
 - Each release now has a `choros-data-<tag>.tar.gz` file with the country, currency, subdivision and holiday catalogs as JSON, plus test cases, license texts and a SHA-256 checksum. Libraries in other languages can use it to match this module's data and behavior. See [data export](docs/data-export.md). The Go API is unchanged.
 
