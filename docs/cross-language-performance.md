@@ -114,3 +114,31 @@ Non-holiday consumers (`country`, `currency`, `subdivision`, `base_all`) remaine
 | `conformance.holidays` | 1.89 ms | 1.87 ms | 73,891 (2735) | 308.4 µs | 278.9 µs | 0 (0) | 7.10 ms | 6.91 ms |
 
 - **Zero-allocation holiday math in Rust:** Pre-built static `Holiday` tables, O(1) weekday bitmasks, and a `Copy` `NoCoverage` value type allow Rust to run all 2,187 `conformance.holidays` cases in **`278.9 µs` with 0 heap allocations** (6.7× faster than Go's `1.87 ms`, where Go allocates on `fmt.Errorf` error wrapping for uncovered-year paths, and 24.8× faster than Python's `6.91 ms`).
+
+## Timezone snapshot (`v1.20261229.1`, `0.3.0` candidates)
+
+Measured on the same machine (Go 1.27.5, `rustc` 1.100.1, Python 3.15.3), 7 fresh-process trials (`python3 -B internal/crossbench.py --suite timezone --trials 7 --require-all`):
+
+### Timezone consumer footprint
+
+| Consumer | Language | Artifact (B) | Delta over baseline (B) | Init (µs) | Init heap (B) |
+|---|---|---:|---:|---:|---:|
+| `timezone` | go | 2,064,544 | 847,872 | 0 | 0 |
+| `timezone` | rust | 468,608 | 135,168 | 0 | 0 |
+| `timezone` | python | 230,953 | 230,953 | 80,349 | 3,006,324 |
+
+Non-timezone consumers (`country`, `currency`, `subdivision`, `base_all`) remained unchanged (`0 B` binary delta in Go and Rust; lazy import keeps `choros.timezone` unloaded in Python).
+
+### Timezone latency and heap allocations
+
+| Case | go cold | go warm | go warm B (allocs) | rust cold | rust warm | rust warm B (allocs) | python cold | python warm |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `timezone.by_id` | 103.8 µs | 197 ns | 16 (1) | 1.56 µs | 83 ns | 0 (0) | 6.96 µs | 257 ns |
+| `timezone.resolve.alias` | 5.71 µs | 156 ns | 16 (1) | 2.50 µs | 100 ns | 0 (0) | 6.94 µs | 288 ns |
+| `timezone.by_country` | 10.8 µs | 1.76 µs | 1,536 (17) | 851 ns | 33 ns | 0 (0) | 5.82 µs | 212 ns |
+| `timezone.from_windows` | 2.84 µs | 108 ns | 0 (0) | 1.19 µs | 88 ns | 0 (0) | 6.08 µs | 411 ns |
+| `timezone.to_windows` | 3.18 µs | 133 ns | 0 (0) | 2.81 µs | 106 ns | 0 (0) | 7.41 µs | 430 ns |
+| `timezone.nearest` | 30.8 µs | 21.1 µs | 16 (1) | 42.0 µs | 11.4 µs | 0 (0) | 251.9 µs | 203.3 µs |
+| `conformance.timezone` | 321.5 µs | 138.7 µs | 7,752 (126) | 125.1 µs | 63.7 µs | 0 (0) | 1.20 ms | 1.07 ms |
+
+- **Zero-allocation static timezone tables in Rust:** All 312 zones, 237 legacy aliases, 141 Windows mappings, and country indexes live in static sorted `.rodata` slices (`+135 KiB` binary delta, `0 B` init heap), letting Rust run the entire `conformance.timezone` batch in **`63.7 µs` with 0 heap allocations** (2.2× faster than Go's `138.7 µs`, 16.8× faster than Python's `1.07 ms`). Go's `103.8 µs` cold `timezone.by_id` reflects lazy construction of its lowercase lookup map on the first non-canonical-case input (`"america/sao_paulo"`), whereas Rust binary-searches case-insensitively without building a runtime map.

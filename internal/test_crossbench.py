@@ -11,13 +11,15 @@ class CrossBenchTests(unittest.TestCase):
     def test_suite_selection_keeps_holidays_out_of_base(self) -> None:
         base = crossbench.select_cases("base")
         holidays = crossbench.select_cases("holidays")
+        timezone = crossbench.select_cases("timezone")
         both = crossbench.select_cases("all")
 
         self.assertTrue(all(c.suite == "base" for c in base))
-        self.assertTrue(all(not c.name.startswith("holidays.") for c in base))
+        self.assertTrue(all(not c.name.startswith(("holidays.", "timezone.")) for c in base))
         self.assertTrue(any(c.name == "conformance.base" for c in base))
         self.assertTrue(all(c.suite == "holidays" for c in holidays))
-        self.assertEqual(len(both), len(base) + len(holidays))
+        self.assertTrue(all(c.suite == "timezone" for c in timezone))
+        self.assertEqual(len(both), len(base) + len(holidays) + len(timezone))
         with self.assertRaises(ValueError):
             crossbench.select_cases("unknown")
 
@@ -28,6 +30,7 @@ class CrossBenchTests(unittest.TestCase):
             {"function": "subdivision.by_name", "args": ["BR", "Sao Paulo"], "want": "BR-SP"},
             {"function": "subdivision.by_country", "args": ["BR"], "want": ["BR-AC", "BR-AL"]},
             {"function": "holidays.is_business_day", "args": ["BR", "2026-01-01"], "want": False},
+            {"function": "timezone.by_id", "args": ["America/Sao_Paulo"], "want": "America/Sao_Paulo"},
         ]
         rows = crossbench.encode_base_conformance(sample)
         self.assertEqual(
@@ -66,6 +69,27 @@ class CrossBenchTests(unittest.TestCase):
         self.assertEqual(rows[2], (2, "AR", 2025, 12, 31, 0, 0, 0, 0, 0, 0, 0, 0, 1))
         self.assertEqual(rows[4], (4, "BR", 2026, 6, 15, 0, 0, 0, -100, 0, 2026, 1, 21, 0))
         self.assertEqual(rows[5], (5, "BR", 2026, 1, 1, 0, 0, 0, 0, 0, 2026, 4, 3, 0))
+
+    def test_encode_timezone_conformance(self) -> None:
+        sample = [
+            {"function": "country.by_alpha2", "args": ["br"], "want": "BR"},
+            {"function": "timezone.by_id", "args": ["america/sao_paulo"], "want": "America/Sao_Paulo"},
+            {"function": "timezone.by_id", "args": ["UTC"], "want": None},
+            {"function": "timezone.is_alias", "args": ["Asia/Calcutta"], "want": True},
+            {"function": "timezone.by_country", "args": ["XK"], "want": ["Europe/Belgrade"]},
+            {"function": "timezone.from_windows", "args": ["Eastern Standard Time", "CA"], "want": "America/Toronto"},
+            {"function": "timezone.nearest", "args": [-23.5505, -46.6333], "want": "America/Sao_Paulo"},
+            {"function": "timezone.nearest", "args": [91.0, 0.0], "want": None},
+        ]
+        rows = crossbench.encode_timezone_conformance(sample)
+        self.assertEqual(len(rows), 7)
+        self.assertEqual(rows[0], (0, "america/sao_paulo", "", 0, 0.0, 0.0, "America/Sao_Paulo", 0))
+        self.assertEqual(rows[1], (0, "UTC", "", 0, 0.0, 0.0, "", -1))
+        self.assertEqual(rows[2], (3, "Asia/Calcutta", "", 0, 0.0, 0.0, "", 1))
+        self.assertEqual(rows[3], (6, "XK", "", 0, 0.0, 0.0, "", 1))
+        self.assertEqual(rows[4], (7, "Eastern Standard Time", "CA", 1, 0.0, 0.0, "America/Toronto", 0))
+        self.assertEqual(rows[5], (9, "", "", 0, -23.5505, -46.6333, "America/Sao_Paulo", 0))
+        self.assertEqual(rows[6], (9, "", "", 0, 91.0, 0.0, "", -1))
 
     def test_markdown_and_csv_formatting(self) -> None:
         footprints = [

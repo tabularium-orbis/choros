@@ -277,6 +277,81 @@ HOLIDAY_CASES: tuple[Case, ...] = (
     ),
 )
 
+# Phase 3 timezone cases: active across Go, Rust, and Python (auto-skipped for
+# checkouts that do not yet ship a timezone module).
+TIMEZONE_CASES: tuple[Case, ...] = (
+    Case(
+        name="timezone.by_id",
+        suite="timezone",
+        warm_iters=50_000,
+        arg1="america/sao_paulo",
+        arg2="",
+        go_expr='z, ok := timezone.ByID(timezone.ID(a)); return ok && z.ID == "America/Sao_Paulo"',
+        rs_expr='matches!(choros::timezone::by_id(a), Some(z) if z.id == "America/Sao_Paulo")',
+        py_expr='(z := timezone.by_id(a)) is not None and z.id == "America/Sao_Paulo"',
+    ),
+    Case(
+        name="timezone.resolve.alias",
+        suite="timezone",
+        warm_iters=50_000,
+        arg1="Asia/Calcutta",
+        arg2="",
+        go_expr='z, ok := timezone.Resolve(a); return ok && z.ID == "Asia/Kolkata"',
+        rs_expr='matches!(choros::timezone::resolve(a), Some(z) if z.id == "Asia/Kolkata")',
+        py_expr='(z := timezone.resolve(a)) is not None and z.id == "Asia/Kolkata"',
+    ),
+    Case(
+        name="timezone.by_country",
+        suite="timezone",
+        warm_iters=20_000,
+        arg1="BR",
+        arg2="",
+        go_expr="return len(timezone.ByCountry(choros.Alpha2(a))) >= 10",
+        rs_expr="choros::timezone::by_country(a).count() >= 10",
+        py_expr="len(timezone.by_country(a)) >= 10",
+    ),
+    Case(
+        name="timezone.from_windows",
+        suite="timezone",
+        warm_iters=50_000,
+        arg1="Eastern Standard Time",
+        arg2="CA",
+        go_expr='id, ok := timezone.FromWindows(a, choros.Alpha2(b)); return ok && id == "America/Toronto"',
+        rs_expr='choros::timezone::from_windows(a, Some(b)) == Some("America/Toronto")',
+        py_expr='timezone.from_windows(a, b) == "America/Toronto"',
+    ),
+    Case(
+        name="timezone.to_windows",
+        suite="timezone",
+        warm_iters=50_000,
+        arg1="Asia/Calcutta",
+        arg2="",
+        go_expr='w, ok := timezone.ToWindows(timezone.ID(a)); return ok && w == "India Standard Time"',
+        rs_expr='choros::timezone::to_windows(a) == Some("India Standard Time")',
+        py_expr='timezone.to_windows(a) == "India Standard Time"',
+    ),
+    Case(
+        name="timezone.nearest",
+        suite="timezone",
+        warm_iters=5_000,
+        arg1="",
+        arg2="",
+        go_expr='z, _ := timezone.Nearest(choros.Coordinates{Latitude: -23.5505, Longitude: -46.6333}); return z.ID == "America/Sao_Paulo"',
+        rs_expr='matches!(choros::timezone::nearest(choros::Coordinates { latitude: -23.5505, longitude: -46.6333 }), Some((z, _)) if z.id == "America/Sao_Paulo")',
+        py_expr='(r := timezone.nearest(Coordinates(latitude=-23.5505, longitude=-46.6333))) is not None and r[0].id == "America/Sao_Paulo"',
+    ),
+    Case(
+        name="conformance.timezone",
+        suite="timezone",
+        warm_iters=1_000,
+        arg1="",
+        arg2="",
+        go_expr="return runTimezoneConformance()",
+        rs_expr="run_timezone_conformance()",
+        py_expr="run_timezone_conformance()",
+    ),
+)
+
 CONFORMANCE_OPS: dict[str, int] = {
     "country.by_alpha2": 0,
     "country.by_alpha3": 1,
@@ -302,7 +377,28 @@ HOLIDAY_CONFORMANCE_OPS: dict[str, int] = {
     "holidays.next_holiday": 5,
 }
 
-FOOTPRINT_CONSUMERS = ("baseline", "country", "currency", "subdivision", "holidays", "base_all")
+TIMEZONE_CONFORMANCE_OPS: dict[str, int] = {
+    "timezone.by_id": 0,
+    "timezone.canonical": 1,
+    "timezone.resolve": 2,
+    "timezone.is_alias": 3,
+    "timezone.aliases": 4,
+    "timezone.countries_for": 5,
+    "timezone.by_country": 6,
+    "timezone.from_windows": 7,
+    "timezone.to_windows": 8,
+    "timezone.nearest": 9,
+}
+
+FOOTPRINT_CONSUMERS = (
+    "baseline",
+    "country",
+    "currency",
+    "subdivision",
+    "holidays",
+    "timezone",
+    "base_all",
+)
 
 FOOTPRINT_COLUMNS = (
     "lang",
@@ -331,8 +427,10 @@ def select_cases(suite: str) -> list[Case]:
         return list(BASE_CASES)
     if suite == "holidays":
         return list(HOLIDAY_CASES)
+    if suite == "timezone":
+        return list(TIMEZONE_CASES)
     if suite == "all":
-        return [*BASE_CASES, *HOLIDAY_CASES]
+        return [*BASE_CASES, *HOLIDAY_CASES, *TIMEZONE_CASES]
     raise ValueError(f"unknown suite: {suite}")
 
 
@@ -353,7 +451,7 @@ def encode_base_conformance(cases: list[dict]) -> list[tuple[int, str, str, str,
     rows: list[tuple[int, str, str, str, int]] = []
     for entry in cases:
         fn = entry["function"]
-        if fn.startswith("holidays."):
+        if fn.startswith(("holidays.", "timezone.")):
             continue
         if fn not in CONFORMANCE_OPS:
             raise ValueError(f"unsupported conformance function: {fn}")
@@ -427,6 +525,63 @@ def encode_holiday_conformance(
     return rows
 
 
+def encode_timezone_conformance(
+    cases: list[dict],
+) -> list[tuple[int, str, str, int, float, float, str, int]]:
+    """Convert timezone conformance.json rows into compact static tuples.
+
+    Returns (op, a, b, has_b, lat, lon, want_str, want_int) where:
+    - scalar string ops (0,1,2,7,8,9): want_int = -1 for null, 0 for hit (match want_str)
+    - bool op (3): want_int = 0 or 1
+    - list ops (4,5,6): want_int = expected length
+    """
+    rows: list[tuple[int, str, str, int, float, float, str, int]] = []
+    for entry in cases:
+        fn = entry["function"]
+        if not fn.startswith("timezone."):
+            continue
+        if fn not in TIMEZONE_CONFORMANCE_OPS:
+            raise ValueError(f"unsupported timezone conformance function: {fn}")
+        op = TIMEZONE_CONFORMANCE_OPS[fn]
+        args = entry["args"]
+        want = entry.get("want")
+        a = ""
+        b = ""
+        has_b = 0
+        lat = 0.0
+        lon = 0.0
+        want_str = ""
+        want_int = 0
+        if op == 9:
+            lat, lon = float(args[0]), float(args[1])
+            if want is None:
+                want_int = -1
+            else:
+                want_str = str(want)
+                want_int = 0
+        else:
+            a = str(args[0])
+            if len(args) > 1:
+                b = str(args[1])
+                has_b = 1
+            if op == 3:
+                want_int = 1 if bool(want) else 0
+            elif op in (4, 5, 6):
+                if not isinstance(want, list):
+                    raise ValueError(f"expected list want for {fn}, got {want!r}")
+                want_int = len(want)
+            else:
+                if want is None:
+                    want_int = -1
+                else:
+                    want_str = str(want)
+                    want_int = 0
+        rows.append((op, a, b, has_b, lat, lon, want_str, want_int))
+    if not rows:
+        raise ValueError("no timezone conformance cases found")
+    return rows
+
+
 def load_conformance_raw(
     go_root: Path,
     rs_root: Path | None,
@@ -481,6 +636,7 @@ def measure_go(
     cases: list[Case],
     conformance_rows: list[tuple[int, str, str, str, int]],
     holiday_rows: list[tuple[int, str, int, int, int, int, int, int, int, int, int, int, int, int]],
+    timezone_rows: list[tuple[int, str, str, int, float, float, str, int]],
     trials: int,
     temp_dir: Path,
 ) -> tuple[list[dict], list[dict]]:
@@ -494,6 +650,7 @@ def measure_go(
     )
 
     need_holidays = any(c.suite == "holidays" for c in cases)
+    need_timezone = any(c.suite == "timezone" for c in cases)
     consumer_bodies = {
         "baseline": ("", "return true"),
         "country": (f'import "{mod}"\n', '_, ok := choros.ByAlpha2("BR"); return ok'),
@@ -506,6 +663,10 @@ def measure_go(
             f'import "{mod}/holidays"\n',
             'return len(holidays.ForCountry("BR").Coverage()) > 0',
         ),
+        "timezone": (
+            f'import "{mod}/timezone"\n',
+            '_, ok := timezone.ByID("America/Sao_Paulo"); return ok',
+        ),
         "base_all": (
             f'import (\n\t"{mod}"\n\t"{mod}/currency"\n\t"{mod}/subdivision"\n)\n',
             '_, ok1 := choros.ByAlpha2("BR"); _, ok2 := currency.ByCode("BRL"); '
@@ -515,7 +676,11 @@ def measure_go(
 
     footprints: list[dict] = []
     baseline_size = 0
-    active_consumers = [c for c in FOOTPRINT_CONSUMERS if c != "holidays" or need_holidays]
+    active_consumers = [
+        c
+        for c in FOOTPRINT_CONSUMERS
+        if (c != "holidays" or need_holidays) and (c != "timezone" or need_timezone)
+    ]
     for consumer in active_consumers:
         imports, body = consumer_bodies[consumer]
         src = work / f"fp_{consumer}.go"
@@ -565,6 +730,7 @@ def measure_go(
 
     need_conformance = any(c.name == "conformance.base" for c in cases)
     need_holiday_conf = any(c.name == "conformance.holidays" for c in cases)
+    need_timezone_conf = any(c.name == "conformance.timezone" for c in cases)
     imports = [
         '"fmt"',
         '"os"',
@@ -578,6 +744,8 @@ def measure_go(
     ]
     if need_holidays:
         imports.append(f'"{mod}/holidays"')
+    if need_timezone:
+        imports.append(f'"{mod}/timezone"')
 
     conf_lines = ["func runConformance() bool { return true }"]
     if need_conformance:
@@ -700,6 +868,58 @@ func runHolidayConformance() bool {
 }""",
         ]
 
+    tz_conf_lines = ["func runTimezoneConformance() bool { return true }"]
+    if need_timezone_conf:
+        tz_entries = ",\n\t".join(
+            f"{{{op}, {_go_str(a)}, {_go_str(b)}, {hb}, {lat!r}, {lon!r}, {_go_str(ws)}, {wi}}}"
+            for op, a, b, hb, lat, lon, ws, wi in timezone_rows
+        )
+        tz_conf_lines = [
+            "type tzConfRow struct { op int; a, b string; hasB int; lat, lon float64; want string; wantInt int }",
+            f"var tzConfTable = []tzConfRow{{\n\t{tz_entries},\n}}",
+            """func runTimezoneConformance() bool {
+	for i := range tzConfTable {
+		r := &tzConfTable[i]
+		switch r.op {
+		case 0:
+			z, ok := timezone.ByID(timezone.ID(r.a))
+			if (r.wantInt < 0 && ok) || (r.wantInt == 0 && (!ok || string(z.ID) != r.want)) { return false }
+		case 1:
+			id, ok := timezone.Canonical(r.a)
+			if (r.wantInt < 0 && ok) || (r.wantInt == 0 && (!ok || string(id) != r.want)) { return false }
+		case 2:
+			z, ok := timezone.Resolve(r.a)
+			if (r.wantInt < 0 && ok) || (r.wantInt == 0 && (!ok || string(z.ID) != r.want)) { return false }
+		case 3:
+			if timezone.IsAlias(r.a) != (r.wantInt != 0) { return false }
+		case 4:
+			if len(timezone.Aliases(timezone.ID(r.a))) != r.wantInt { return false }
+		case 5:
+			if len(timezone.CountriesFor(timezone.ID(r.a))) != r.wantInt { return false }
+		case 6:
+			if len(timezone.ByCountry(choros.Alpha2(r.a))) != r.wantInt { return false }
+		case 7:
+			var id timezone.ID
+			var ok bool
+			if r.hasB != 0 {
+				id, ok = timezone.FromWindows(r.a, choros.Alpha2(r.b))
+			} else {
+				id, ok = timezone.FromWindows(r.a)
+			}
+			if (r.wantInt < 0 && ok) || (r.wantInt == 0 && (!ok || string(id) != r.want)) { return false }
+		case 8:
+			w, ok := timezone.ToWindows(timezone.ID(r.a))
+			if (r.wantInt < 0 && ok) || (r.wantInt == 0 && (!ok || w != r.want)) { return false }
+		case 9:
+			z, _ := timezone.Nearest(choros.Coordinates{Latitude: r.lat, Longitude: r.lon})
+			ok := z.ID != ""
+			if (r.wantInt < 0 && ok) || (r.wantInt == 0 && (!ok || string(z.ID) != r.want)) { return false }
+		}
+	}
+	return true
+}""",
+        ]
+
     switch_arms = []
     for c in cases:
         switch_arms.append(
@@ -713,7 +933,7 @@ func runHolidayConformance() bool {
     bench_exe = work / "bench"
     import_block = "\n\t".join(imports)
     switch_block = "\n".join(switch_arms)
-    helpers_block = "\n".join([*helper_lines, *conf_lines])
+    helpers_block = "\n".join([*helper_lines, *conf_lines, *tz_conf_lines])
     bench_src.write_text(
         f"""package main
 
@@ -838,6 +1058,7 @@ def measure_rust(
     cases: list[Case],
     conformance_rows: list[tuple[int, str, str, str, int]],
     holiday_rows: list[tuple[int, str, int, int, int, int, int, int, int, int, int, int, int, int]],
+    timezone_rows: list[tuple[int, str, str, int, float, float, str, int]],
     trials: int,
     temp_dir: Path,
 ) -> tuple[list[dict], list[dict]]:
@@ -867,6 +1088,8 @@ def measure_rust(
 
     has_holidays = (rs_root / "src" / "holidays.rs").is_file()
     need_holidays = has_holidays and any(c.suite == "holidays" for c in cases)
+    has_timezone = (rs_root / "src" / "timezone.rs").is_file()
+    need_timezone = has_timezone and any(c.suite == "timezone" for c in cases)
     consumer_bodies = {
         "baseline": ("false", "std::hint::black_box(true)"),
         "country": (
@@ -885,6 +1108,10 @@ def measure_rust(
             "true",
             '!choros::holidays::for_country(std::hint::black_box("BR")).coverage().is_empty()',
         ),
+        "timezone": (
+            "true",
+            'choros::timezone::by_id(std::hint::black_box("America/Sao_Paulo")).is_some()',
+        ),
         "base_all": (
             "true",
             'choros::country::by_alpha2(std::hint::black_box("BR")).is_some() && '
@@ -895,7 +1122,11 @@ def measure_rust(
 
     footprints: list[dict] = []
     baseline_size = 0
-    active_consumers = [c for c in FOOTPRINT_CONSUMERS if c != "holidays" or need_holidays]
+    active_consumers = [
+        c
+        for c in FOOTPRINT_CONSUMERS
+        if (c != "holidays" or need_holidays) and (c != "timezone" or need_timezone)
+    ]
     for consumer in active_consumers:
         needs_extern, expr = consumer_bodies[consumer]
         src = work / f"fp_{consumer}.rs"
@@ -936,12 +1167,17 @@ def measure_rust(
             }
         )
 
-    supported_cases = [c for c in cases if c.suite != "holidays" or has_holidays]
+    supported_cases = [
+        c
+        for c in cases
+        if (c.suite != "holidays" or has_holidays) and (c.suite != "timezone" or has_timezone)
+    ]
     if not supported_cases:
         return footprints, []
 
     need_conformance = any(c.name == "conformance.base" for c in supported_cases)
     need_holiday_conf = has_holidays and any(c.name == "conformance.holidays" for c in supported_cases)
+    need_timezone_conf = has_timezone and any(c.name == "conformance.timezone" for c in supported_cases)
     day_helper = (
         "fn day(y: i32, m: u8, d: u8) -> choros::Date { choros::Date::new(y, m, d).unwrap() }\n"
         if need_holidays
@@ -1051,6 +1287,57 @@ fn run_conformance() -> bool {{
     true
 }}"""
 
+    tz_conf_code = "#[allow(dead_code)]\nfn run_timezone_conformance() -> bool { true }"
+    if need_timezone_conf:
+        tz_entries = ",\n    ".join(
+            f"({op}u8, {_rs_str(a)}, {_rs_str(b)}, {hb}u8, {lat!r}f64, {lon!r}f64, {_rs_str(ws)}, {wi}isize)"
+            for op, a, b, hb, lat, lon, ws, wi in timezone_rows
+        )
+        tz_conf_code = f"""static TZ_TABLE: &[(u8, &str, &str, u8, f64, f64, &str, isize)] = &[
+    {tz_entries},
+];
+
+#[inline(never)]
+fn run_timezone_conformance() -> bool {{
+    for &(op, a, b, has_b, lat, lon, want, want_int) in std::hint::black_box(TZ_TABLE) {{
+        let ok = match op {{
+            0 => match choros::timezone::by_id(a) {{
+                None => want_int < 0,
+                Some(z) => want_int == 0 && z.id == want,
+            }},
+            1 => match choros::timezone::canonical(a) {{
+                None => want_int < 0,
+                Some(id) => want_int == 0 && id == want,
+            }},
+            2 => match choros::timezone::resolve(a) {{
+                None => want_int < 0,
+                Some(z) => want_int == 0 && z.id == want,
+            }},
+            3 => (choros::timezone::is_alias(a) as isize) == want_int,
+            4 => choros::timezone::aliases(a).len() == want_int as usize,
+            5 => choros::timezone::countries_for(a).len() == want_int as usize,
+            6 => choros::timezone::by_country(a).count() == want_int as usize,
+            7 => match choros::timezone::from_windows(a, if has_b != 0 {{ Some(b) }} else {{ None }}) {{
+                None => want_int < 0,
+                Some(id) => want_int == 0 && id == want,
+            }},
+            8 => match choros::timezone::to_windows(a) {{
+                None => want_int < 0,
+                Some(w) => want_int == 0 && w == want,
+            }},
+            9 => match choros::timezone::nearest(choros::Coordinates {{ latitude: lat, longitude: lon }}) {{
+                None => want_int < 0,
+                Some((z, _)) => want_int == 0 && z.id == want,
+            }},
+            _ => false,
+        }};
+        if !ok {{
+            return false;
+        }}
+    }}
+    true
+}}"""
+
     arms = []
     for c in supported_cases:
         arms.append(
@@ -1117,6 +1404,7 @@ fn snap() -> (u64, u64) {{
 {day_helper}
 {conf_code}
 {hol_conf_code}
+{tz_conf_code}
 
 #[inline(never)]
 fn dispatch(name: &str) -> bool {{
@@ -1214,6 +1502,7 @@ def measure_python(
     cases: list[Case],
     conformance_rows: list[tuple[int, str, str, str, int]],
     holiday_rows: list[tuple[int, str, int, int, int, int, int, int, int, int, int, int, int, int]],
+    timezone_rows: list[tuple[int, str, str, int, float, float, str, int]],
     trials: int,
     temp_dir: Path,
 ) -> tuple[list[dict], list[dict]]:
@@ -1225,17 +1514,24 @@ def measure_python(
 
     has_holidays = (pkg_dir / "holidays.py").is_file()
     need_holidays = has_holidays and any(c.suite == "holidays" for c in cases)
+    has_timezone = (pkg_dir / "timezone.py").is_file()
+    need_timezone = has_timezone and any(c.suite == "timezone" for c in cases)
     consumer_imports = {
         "baseline": "",
         "country": "import choros.country",
         "currency": "import choros.currency",
         "subdivision": "import choros.subdivision",
         "holidays": "import choros.holidays",
+        "timezone": "import choros.timezone",
         "base_all": "import choros.country, choros.currency, choros.subdivision",
     }
 
     footprints: list[dict] = []
-    active_consumers = [c for c in FOOTPRINT_CONSUMERS if c != "holidays" or need_holidays]
+    active_consumers = [
+        c
+        for c in FOOTPRINT_CONSUMERS
+        if (c != "holidays" or need_holidays) and (c != "timezone" or need_timezone)
+    ]
     for consumer in active_consumers:
         stmt = consumer_imports[consumer]
         if not stmt:
@@ -1300,7 +1596,11 @@ def measure_python(
             }
         )
 
-    supported_cases = [c for c in cases if c.suite != "holidays" or has_holidays]
+    supported_cases = [
+        c
+        for c in cases
+        if (c.suite != "holidays" or has_holidays) and (c.suite != "timezone" or has_timezone)
+    ]
     if not supported_cases:
         return footprints, []
 
@@ -1315,9 +1615,12 @@ def measure_python(
     )
     need_conformance = any(c.name == "conformance.base" for c in supported_cases)
     need_holiday_conf = has_holidays and any(c.name == "conformance.holidays" for c in supported_cases)
+    need_timezone_conf = has_timezone and any(c.name == "conformance.timezone" for c in supported_cases)
     conf_data = repr(tuple(conformance_rows)) if need_conformance else "()"
     hol_data = repr(tuple(holiday_rows)) if need_holiday_conf else "()"
+    tz_data = repr(tuple(timezone_rows)) if need_timezone_conf else "()"
     hol_import = "from choros import holidays\n" if need_holidays else ""
+    tz_import = "from choros import Coordinates, timezone\n" if need_timezone else ""
 
     runner.write_text(
         f"""import datetime
@@ -1325,10 +1628,46 @@ import sys
 import time
 import tracemalloc
 from choros import country, currency, subdivision
-{hol_import}
+{hol_import}{tz_import}
 day = datetime.date
 CONF_TABLE = {conf_data}
 HOL_TABLE = {hol_data}
+TZ_TABLE = {tz_data}
+
+
+def run_timezone_conformance() -> bool:
+    for op, a, b, has_b, lat, lon, want, want_int in TZ_TABLE:
+        if op == 0:
+            r = timezone.by_id(a)
+            ok = (r is None) if want_int < 0 else (r is not None and r.id == want)
+        elif op == 1:
+            r = timezone.canonical(a)
+            ok = (r is None) if want_int < 0 else (r == want)
+        elif op == 2:
+            r = timezone.resolve(a)
+            ok = (r is None) if want_int < 0 else (r is not None and r.id == want)
+        elif op == 3:
+            ok = int(timezone.is_alias(a)) == want_int
+        elif op == 4:
+            ok = len(timezone.aliases(a)) == want_int
+        elif op == 5:
+            ok = len(timezone.countries_for(a)) == want_int
+        elif op == 6:
+            ok = len(timezone.by_country(a)) == want_int
+        elif op == 7:
+            r = timezone.from_windows(a, b if has_b else None)
+            ok = (r is None) if want_int < 0 else (r == want)
+        elif op == 8:
+            r = timezone.to_windows(a)
+            ok = (r is None) if want_int < 0 else (r == want)
+        elif op == 9:
+            r = timezone.nearest(Coordinates(latitude=lat, longitude=lon))
+            ok = (r is None) if want_int < 0 else (r is not None and r[0].id == want)
+        else:
+            ok = False
+        if not ok:
+            return False
+    return True
 
 
 def run_holiday_conformance() -> bool:
@@ -1473,6 +1812,8 @@ if __name__ == "__main__":
             py_iters = 1_000
         elif c.name in ("conformance.base", "conformance.holidays"):
             py_iters = 25
+        elif c.name == "conformance.timezone":
+            py_iters = 100
         time_runs = [
             list(
                 map(
@@ -1608,7 +1949,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument(
         "--suite",
-        choices=("base", "holidays", "all"),
+        choices=("base", "holidays", "timezone", "all"),
         default="base",
         help="benchmark suite to run (default: base)",
     )
@@ -1681,22 +2022,28 @@ def main(argv: list[str] | None = None) -> int:
         temp_dir = Path(tmp)
         need_base_conf = any(c.name == "conformance.base" for c in cases)
         need_hol_conf = any(c.name == "conformance.holidays" for c in cases)
+        need_tz_conf = any(c.name == "conformance.timezone" for c in cases)
         raw_conf = (
             load_conformance_raw(go_root, rs_root, py_root, temp_dir)
-            if (need_base_conf or need_hol_conf)
+            if (need_base_conf or need_hol_conf or need_tz_conf)
             else []
         )
         conformance_rows = encode_base_conformance(raw_conf) if need_base_conf else []
         holiday_rows = encode_holiday_conformance(raw_conf) if need_hol_conf else []
+        timezone_rows = encode_timezone_conformance(raw_conf) if need_tz_conf else []
 
         if "go" in wanted_langs and (go_root / "go.mod").is_file():
-            fp, res = measure_go(go_root, cases, conformance_rows, holiday_rows, args.trials, temp_dir)
+            fp, res = measure_go(
+                go_root, cases, conformance_rows, holiday_rows, timezone_rows, args.trials, temp_dir
+            )
             if not args.skip_footprints:
                 all_footprints.extend(fp)
             all_results.extend(res)
 
         if "rust" in wanted_langs and rs_root is not None and (rs_root / "src" / "lib.rs").is_file():
-            fp, res = measure_rust(rs_root, cases, conformance_rows, holiday_rows, args.trials, temp_dir)
+            fp, res = measure_rust(
+                rs_root, cases, conformance_rows, holiday_rows, timezone_rows, args.trials, temp_dir
+            )
             if not args.skip_footprints:
                 all_footprints.extend(fp)
             all_results.extend(res)
@@ -1706,7 +2053,9 @@ def main(argv: list[str] | None = None) -> int:
             and py_root is not None
             and (py_root / "src" / "choros" / "__init__.py").is_file()
         ):
-            fp, res = measure_python(py_root, cases, conformance_rows, holiday_rows, args.trials, temp_dir)
+            fp, res = measure_python(
+                py_root, cases, conformance_rows, holiday_rows, timezone_rows, args.trials, temp_dir
+            )
             if not args.skip_footprints:
                 all_footprints.extend(fp)
             all_results.extend(res)
