@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -51,6 +52,42 @@ var scheduleIndexes = []scheduleIndex{
 		regexp.MustCompile(`(?i)relación de fiestas laborales para el año (20[0-9]{2})\b`), calendarSources},
 	{"Singapore MOM", "https://data.gov.sg/collections/691/view", "MOM-",
 		regexp.MustCompile(`Public Holidays for (20[0-9]{2})\b`), calendarSources},
+	{"India DoPT", "https://dopt.gov.in/cms/wp-json/wp/v2/search?search=holidays+to+be+observed&per_page=100", "IN-",
+		regexp.MustCompile(`(?i)holidays to be observed in central government offices during the year (20[0-9]{2})\b`), reviewedSources},
+	// The announcements list is paginated, so search for the decrees instead.
+	{"Indonesia Kemenko PMK", "https://www.kemenkopmk.go.id/search/hasil?keys=SKB+Libur+Nasional+dan+Cuti+Bersama", "ID-",
+		regexp.MustCompile(`(?i)libur nasional dan (?:[0-9]+ )?(?:hari )?cuti bersama tahun (20[0-9]{2})\b`), reviewedSources},
+	{"Taiwan DGPA", "https://www.dgpa.gov.tw/informationlist?uid=41", "TW-",
+		regexp.MustCompile(`中華民國([一二三四五六七八九十百零〇]+|[0-9]{3})年政府行政機關辦公日曆表`), reviewedSources},
+}
+
+// scheduleYear reads a Gregorian year, or a Republic of China year such as 116 or
+// 一百一十六, which counts from 1912.
+func scheduleYear(s string) int {
+	y, err := strconv.Atoi(s)
+	if err != nil {
+		y = 0
+		digit := 0
+		for _, r := range s {
+			switch r {
+			case '百', '十':
+				unit := 10
+				if r == '百' {
+					unit = 100
+				}
+				y += max(digit, 1) * unit
+				digit = 0
+			case '零', '〇':
+			default:
+				digit = slices.Index([]rune("〇一二三四五六七八九"), r)
+			}
+		}
+		y += digit
+	}
+	if y < 1000 {
+		y += 1911
+	}
+	return y
 }
 
 func (idx scheduleIndex) check(data []byte, out io.Writer) error {
@@ -63,7 +100,7 @@ func (idx scheduleIndex) check(data []byte, out io.Writer) error {
 	}
 	found := make(map[int]bool)
 	for _, match := range idx.year.FindAllSubmatch(data, -1) {
-		y, _ := strconv.Atoi(string(match[1]))
+		y := scheduleYear(string(match[1]))
 		found[y] = true
 		latest = max(latest, y)
 	}
