@@ -239,3 +239,45 @@ func TestTimezonesRoundTrip(t *testing.T) {
 		}
 	}
 }
+
+func TestNamesCatalog(t *testing.T) {
+	type pair struct {
+		Key   string
+		Value json.RawMessage
+	}
+	type localized struct {
+		Locale string
+		Rows   []pair
+	}
+	cat := decode[map[string]json.RawMessage](t, exported(t)["names.json"])
+	for _, key := range []string{"aliases", "parents", "native_countries"} {
+		rows := decode[[]pair](t, cat[key])
+		if len(rows) == 0 || rows[0].Key == "" || len(rows[0].Value) == 0 {
+			t.Errorf("empty %s", key)
+		}
+	}
+	for _, key := range []string{"countries", "regions", "currencies", "symbols", "timezone_cities"} {
+		tables := decode[[]localized](t, cat[key])
+		if len(tables) == 0 {
+			t.Fatalf("empty %s", key)
+		}
+		for _, table := range tables {
+			if table.Locale == "" || len(table.Rows) == 0 {
+				t.Fatalf("missing locale or rows in %s", key)
+			}
+			for i, row := range table.Rows {
+				if i > 0 && row.Key <= table.Rows[i-1].Key {
+					t.Fatalf("unordered %s %s", key, table.Locale)
+				}
+				if key == "countries" {
+					entry := decode[struct{ Name string }](t, row.Value)
+					if entry.Name == "" {
+						t.Fatalf("missing country name for %s %s", table.Locale, row.Key)
+					}
+				} else if decode[string](t, row.Value) == "" {
+					t.Fatalf("empty %s %s %s", key, table.Locale, row.Key)
+				}
+			}
+		}
+	}
+}
