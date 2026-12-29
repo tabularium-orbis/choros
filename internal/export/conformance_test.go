@@ -1,16 +1,19 @@
 package main
 
 import (
+	"cmp"
 	"math"
 	"reflect"
 	"slices"
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/tabularium-orbis/choros"
 	"github.com/tabularium-orbis/choros/currency"
 	"github.com/tabularium-orbis/choros/holidays"
+	"github.com/tabularium-orbis/choros/internal/namedata"
 	"github.com/tabularium-orbis/choros/internal/textfold"
 )
 
@@ -188,6 +191,14 @@ func TestKnownCases(t *testing.T) {
 		{Function: "names.native_country", Args: []any{"JP"}, Want: "日本"},
 		{Function: "names.currency_symbol", Args: []any{"USD", "en"}, Want: "$"},
 		{Function: "names.timezone_city", Args: []any{"Invalid/Zone", "en"}, Want: nil},
+		{Function: "search.countries", Args: []any{"BRN"}, Want: []any{"BN", "BH"}},
+		{Function: "search.countries", Args: []any{"🇯🇵"}, Want: []any{"JP"}},
+		{Function: "search.countries", Args: []any{"Brazli"}, Want: []any{"BR"}},
+		{Function: "search.countries", Args: []any{"+999"}, Want: []any{}},
+		{Function: "search.currencies", Args: []any{"r$"}, Want: []any{"BRL"}},
+		{Function: "search.currencies", Args: []any{"euor"}, Want: []any{"EUR"}},
+		{Function: "search.timezones", Args: []any{"Asia/Calcutta"}, Want: []any{"Asia/Kolkata"}},
+		{Function: "search.timezones", Args: []any{"tokoy"}, Want: []any{"Asia/Tokyo"}},
 	} {
 		if !slices.ContainsFunc(cases, func(c testCase) bool { return reflect.DeepEqual(c, want) }) {
 			t.Errorf("no exported case matches %+v", want)
@@ -200,7 +211,7 @@ func TestKnownCases(t *testing.T) {
 		}
 		seen[c.Function] = true
 	}
-	if len(seen) != 36 {
+	if len(seen) != 39 {
 		t.Errorf("%d functions covered: %v", len(seen), seen)
 	}
 }
@@ -320,5 +331,465 @@ func TestTimezoneCasesFollowFromExport(t *testing.T) {
 	}
 	if checked < 100 {
 		t.Errorf("only %d timezone cases checked", checked)
+	}
+}
+
+func TestSearchCasesFollowFromExport(t *testing.T) {
+	members := exported(t)
+
+	type exportedNames struct {
+		Countries []struct {
+			Locale string
+			Rows   []struct {
+				Key   string
+				Value namedata.CountryName
+			}
+		} `json:"countries"`
+		Currencies []struct {
+			Locale string
+			Rows   []struct {
+				Key   string
+				Value string
+			}
+		} `json:"currencies"`
+		Symbols []struct {
+			Locale string
+			Rows   []struct {
+				Key   string
+				Value string
+			}
+		} `json:"symbols"`
+		TimezoneCities []struct {
+			Locale string
+			Rows   []struct {
+				Key   string
+				Value string
+			}
+		} `json:"timezone_cities"`
+		NativeCountries []struct {
+			Key   string
+			Value string
+		} `json:"native_countries"`
+	}
+
+	countriesList := decode[[]choros.Country](t, members["countries.json"])
+	currenciesList := decode[[]currency.Currency](t, members["currencies.json"])
+	tzCat := decode[timezoneCatalog](t, members["timezones.json"])
+	namesCat := decode[exportedNames](t, members["names.json"])
+
+	oneEdit := func(a, b string) bool {
+		if len(a) > len(b)+utf8.UTFMax || len(b) > len(a)+utf8.UTFMax {
+			return false
+		}
+		for a != "" && b != "" {
+			x, i := utf8.DecodeRuneInString(a)
+			y, j := utf8.DecodeRuneInString(b)
+			if x != y {
+				if a[i:] == b[j:] || a[i:] == b || a == b[j:] {
+					return true
+				}
+				u, k := utf8.DecodeRuneInString(a[i:])
+				v, l := utf8.DecodeRuneInString(b[j:])
+				return k > 0 && l > 0 && x == v && y == u && a[i+k:] == b[j+l:]
+			}
+			a, b = a[i:], b[j:]
+		}
+		return utf8.RuneCountInString(a)+utf8.RuneCountInString(b) == 1
+	}
+	bestRank := func(q string, labels map[string]struct{}) int {
+		word := " " + q
+		length := utf8.RuneCountInString(q)
+		best := 5
+		for l := range labels {
+			r := 5
+			switch {
+			case l == q:
+				r = 0
+			case strings.HasPrefix(l, q):
+				r = 1
+			case length >= 2 && strings.Contains(l, word):
+				r = 2
+			case length >= 3 && strings.Contains(l, q):
+				r = 3
+			case length >= 4 && oneEdit(q, l):
+				r = 4
+			}
+			if r < best {
+				best = r
+				if best == 0 {
+					return 0
+				}
+			}
+		}
+		return best
+	}
+	addWord := func(dst map[string]struct{}, raw string) {
+		if s := textfold.Words(raw); s != "" {
+			dst[s] = struct{}{}
+		}
+	}
+
+	// Build country search indexes strictly from countries.json + names.json.
+	byA2 := map[string]string{}
+	byA3 := map[string]string{}
+	byNum := map[string]string{}
+	byIOC := map[string]string{}
+	byFIFA := map[string]string{}
+	byTLD := map[string]string{}
+	byCC := map[string][]string{}
+	countryLabels := map[string]map[string]struct{}{}
+	for _, c := range countriesList {
+		a2 := string(c.Alpha2)
+		byA2[a2] = a2
+		if c.Alpha3 != "" {
+			byA3[string(c.Alpha3)] = a2
+		}
+		if c.Numeric != "" {
+			byNum[string(c.Numeric)] = a2
+		}
+		if c.IOCCode != "" {
+			byIOC[c.IOCCode] = a2
+		}
+		if c.FIFACode != "" {
+			byFIFA[c.FIFACode] = a2
+		}
+		if c.TLD != "" {
+			byTLD[c.TLD] = a2
+		}
+		for _, cc := range c.CallingCodes {
+			byCC[string(cc)] = append(byCC[string(cc)], a2)
+		}
+		lbls := map[string]struct{}{}
+		addWord(lbls, c.Name)
+		addWord(lbls, c.OfficialName)
+		addWord(lbls, c.Demonym)
+		for _, alias := range c.Aliases {
+			addWord(lbls, alias)
+		}
+		countryLabels[a2] = lbls
+	}
+	for _, row := range namesCat.NativeCountries {
+		if lbls, ok := countryLabels[row.Key]; ok {
+			addWord(lbls, row.Value)
+		}
+	}
+	for _, loc := range namesCat.Countries {
+		for _, row := range loc.Rows {
+			if lbls, ok := countryLabels[row.Key]; ok {
+				addWord(lbls, row.Value.Name)
+				if row.Value.Alt != nil {
+					addWord(lbls, row.Value.Alt.Short)
+					addWord(lbls, row.Value.Alt.Variant)
+				}
+			}
+		}
+	}
+
+	searchCountries := func(query string) []any {
+		raw := strings.TrimSpace(query)
+		if raw == "" {
+			return []any{}
+		}
+		toAny := func(codes []string) []any {
+			out := make([]any, len(codes))
+			for i, c := range codes {
+				out[i] = c
+			}
+			return out
+		}
+		if strings.HasPrefix(raw, "+") {
+			codes := slices.Clone(byCC[strings.TrimPrefix(raw, "+")])
+			slices.Sort(codes)
+			return toAny(codes)
+		}
+		if strings.HasPrefix(raw, ".") {
+			if a2, ok := byTLD[textfold.LowerASCII(raw)]; ok {
+				return []any{a2}
+			}
+		} else {
+			switch len(raw) {
+			case 2:
+				if a2, ok := byA2[textfold.UpperASCII(raw)]; ok {
+					return []any{a2}
+				}
+			case 3:
+				if raw[0] >= '0' && raw[0] <= '9' {
+					if a2, ok := byNum[raw]; ok {
+						return []any{a2}
+					}
+				} else {
+					u := textfold.UpperASCII(raw)
+					var matches, extras []string
+					if a2, ok := byA3[u]; ok {
+						matches = append(matches, a2)
+					}
+					for _, m := range []string{byIOC[u], byFIFA[u]} {
+						if m != "" && !slices.Contains(matches, m) && !slices.Contains(extras, m) {
+							extras = append(extras, m)
+						}
+					}
+					slices.Sort(extras)
+					matches = append(matches, extras...)
+					if len(matches) > 0 {
+						return toAny(matches)
+					}
+				}
+			case 8:
+				a, n := utf8.DecodeRuneInString(raw)
+				b, _ := utf8.DecodeRuneInString(raw[n:])
+				const regA = '🇦'
+				if a >= regA && a < regA+26 && b >= regA && b < regA+26 {
+					code := string([]rune{'A' + a - regA, 'A' + b - regA})
+					if a2, ok := byA2[code]; ok {
+						return []any{a2}
+					}
+				}
+			}
+		}
+		q := textfold.Words(raw)
+		if q == "" {
+			return []any{}
+		}
+		type hit struct {
+			code string
+			rank int
+		}
+		var hits []hit
+		for a2, lbls := range countryLabels {
+			if r := bestRank(q, lbls); r < 5 {
+				hits = append(hits, hit{a2, r})
+			}
+		}
+		slices.SortFunc(hits, func(a, b hit) int {
+			return cmp.Or(cmp.Compare(a.rank, b.rank), cmp.Compare(a.code, b.code))
+		})
+		out := make([]any, len(hits))
+		for i, h := range hits {
+			out[i] = h.code
+		}
+		return out
+	}
+
+	// Build currency search indexes strictly from currencies.json + names.json.
+	curByCode := map[string]currency.Currency{}
+	curByNum := map[string]string{}
+	curBySym := map[string][]string{}
+	curBySymLower := map[string][]string{}
+	curLabels := map[string]map[string]struct{}{}
+	addSym := func(sym, code string) {
+		if sym == "" {
+			return
+		}
+		if !slices.Contains(curBySym[sym], code) {
+			curBySym[sym] = append(curBySym[sym], code)
+		}
+		low := strings.ToLower(sym)
+		if !slices.Contains(curBySymLower[low], code) {
+			curBySymLower[low] = append(curBySymLower[low], code)
+		}
+	}
+	for _, c := range currenciesList {
+		code := string(c.Code)
+		curByCode[code] = c
+		if c.Numeric != "" {
+			curByNum[c.Numeric] = code
+		}
+		lbls := map[string]struct{}{}
+		addWord(lbls, c.Name)
+		curLabels[code] = lbls
+		addSym(c.Symbol, code)
+	}
+	for _, loc := range namesCat.Currencies {
+		for _, row := range loc.Rows {
+			if lbls, ok := curLabels[row.Key]; ok {
+				addWord(lbls, row.Value)
+			}
+		}
+	}
+	for _, loc := range namesCat.Symbols {
+		for _, row := range loc.Rows {
+			if _, ok := curByCode[row.Key]; ok {
+				addSym(row.Value, row.Key)
+			}
+		}
+	}
+	sortSyms := func(m map[string][]string) {
+		for k, list := range m {
+			slices.SortFunc(list, func(a, b string) int {
+				return cmp.Or(cmp.Compare(len(curByCode[b].Countries), len(curByCode[a].Countries)), cmp.Compare(a, b))
+			})
+			m[k] = list
+		}
+	}
+	sortSyms(curBySym)
+	sortSyms(curBySymLower)
+
+	searchCurrencies := func(query string) []any {
+		raw := strings.TrimSpace(query)
+		if raw == "" {
+			return []any{}
+		}
+		if len(raw) == 3 {
+			if raw[0] >= '0' && raw[0] <= '9' {
+				if code, ok := curByNum[raw]; ok {
+					return []any{code}
+				}
+			} else if _, ok := curByCode[textfold.UpperASCII(raw)]; ok {
+				return []any{textfold.UpperASCII(raw)}
+			}
+		}
+		codes := curBySym[raw]
+		if len(codes) == 0 {
+			codes = curBySymLower[strings.ToLower(raw)]
+		}
+		if len(codes) > 0 {
+			out := make([]any, len(codes))
+			for i, c := range codes {
+				out[i] = c
+			}
+			return out
+		}
+		q := textfold.Words(raw)
+		if q == "" {
+			return []any{}
+		}
+		type hit struct {
+			code   string
+			rank   int
+			active bool
+		}
+		var hits []hit
+		for code, lbls := range curLabels {
+			if r := bestRank(q, lbls); r < 5 {
+				hits = append(hits, hit{code, r, len(curByCode[code].Countries) > 0})
+			}
+		}
+		slices.SortFunc(hits, func(a, b hit) int {
+			if c := cmp.Compare(a.rank, b.rank); c != 0 {
+				return c
+			}
+			if a.active != b.active {
+				if a.active {
+					return -1
+				}
+				return 1
+			}
+			return cmp.Compare(a.code, b.code)
+		})
+		out := make([]any, len(hits))
+		for i, h := range hits {
+			out[i] = h.code
+		}
+		return out
+	}
+
+	// Build timezone search indexes strictly from timezones.json + countries.json + names.json.
+	tzResolve := map[string]string{}
+	tzLabels := map[string]map[string]struct{}{}
+	tzCountries := map[string][]string{}
+	addZoneLabels := func(dst map[string]struct{}, id string) {
+		add := func(s string) {
+			addWord(dst, strings.ReplaceAll(s, "_", " "))
+		}
+		add(id)
+		parts := strings.Split(id, "/")
+		if len(parts) >= 2 {
+			add(parts[len(parts)-1])
+		}
+		if len(parts) >= 3 {
+			add(parts[len(parts)-2] + " " + parts[len(parts)-1])
+		}
+	}
+	for _, z := range tzCat.Zones {
+		id := string(z.ID)
+		tzResolve[textfold.LowerASCII(id)] = id
+		for _, cc := range z.Countries {
+			tzCountries[id] = append(tzCountries[id], string(cc))
+		}
+		lbls := map[string]struct{}{}
+		addZoneLabels(lbls, id)
+		for _, alias := range z.Aliases {
+			tzResolve[textfold.LowerASCII(alias)] = id
+			addZoneLabels(lbls, alias)
+		}
+		addWord(lbls, z.Comment)
+		tzLabels[id] = lbls
+	}
+	for _, loc := range namesCat.TimezoneCities {
+		for _, row := range loc.Rows {
+			if lbls, ok := tzLabels[row.Key]; ok {
+				addWord(lbls, row.Value)
+			}
+		}
+	}
+
+	searchTimezones := func(query string) []any {
+		raw := strings.TrimSpace(query)
+		if raw == "" {
+			return []any{}
+		}
+		if id, ok := tzResolve[textfold.LowerASCII(raw)]; ok {
+			return []any{id}
+		}
+		q := textfold.Words(raw)
+		if q == "" {
+			return []any{}
+		}
+		type hit struct {
+			id   string
+			rank int
+		}
+		var hits []hit
+		for id, lbls := range tzLabels {
+			r := bestRank(q, lbls)
+			if r == 5 {
+				sec := 5
+				for _, cc := range tzCountries[id] {
+					if sr := bestRank(q, countryLabels[cc]); sr < sec {
+						sec = sr
+						if sec == 0 {
+							break
+						}
+					}
+				}
+				r = 5 + sec
+			}
+			if r < 10 {
+				hits = append(hits, hit{id, r})
+			}
+		}
+		slices.SortFunc(hits, func(a, b hit) int {
+			return cmp.Or(cmp.Compare(a.rank, b.rank), cmp.Compare(a.id, b.id))
+		})
+		out := make([]any, len(hits))
+		for i, h := range hits {
+			out[i] = h.id
+		}
+		return out
+	}
+
+	checked := 0
+	for _, c := range decode[[]testCase](t, members["conformance.json"]) {
+		if !strings.HasPrefix(c.Function, "search.") {
+			continue
+		}
+		checked++
+		var got []any
+		switch c.Function {
+		case "search.countries":
+			got = searchCountries(c.Args[0].(string))
+		case "search.currencies":
+			got = searchCurrencies(c.Args[0].(string))
+		case "search.timezones":
+			got = searchTimezones(c.Args[0].(string))
+		default:
+			t.Fatalf("unhandled search function %s", c.Function)
+		}
+		if !reflect.DeepEqual(got, c.Want) {
+			t.Errorf("%s(%q) = %#v, want %#v", c.Function, c.Args[0], got, c.Want)
+		}
+	}
+	if checked < 100 {
+		t.Errorf("only %d search cases checked", checked)
 	}
 }

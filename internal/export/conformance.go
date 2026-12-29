@@ -8,6 +8,7 @@ import (
 	"github.com/tabularium-orbis/choros/currency"
 	"github.com/tabularium-orbis/choros/holidays"
 	"github.com/tabularium-orbis/choros/names"
+	"github.com/tabularium-orbis/choros/search"
 	"github.com/tabularium-orbis/choros/subdivision"
 	"github.com/tabularium-orbis/choros/timezone"
 )
@@ -45,6 +46,7 @@ func conformance() []testCase {
 	s.holidays()
 	s.timezones()
 	s.localizedNames()
+	s.search()
 	return s
 }
 
@@ -343,5 +345,74 @@ func (s *suite) localizedNames() {
 	for _, code := range []choros.Alpha2{"BR", "JP", "ZZ"} {
 		name, ok := names.NativeCountry(code)
 		s.lookup("names.native_country", name, ok, string(code))
+	}
+}
+
+func (s *suite) search() {
+	countryQueries := []string{
+		"", "  ", "!?", "zzzzzzzzzz",
+		// Exact codes, collisions, TLDs, flags, calling codes, and non-ASCII traps.
+		"br", " BR ", "bRa", "076", " 076 ", "76",
+		"KSA", "RSA", "SUI", "KVX", "BRN", "brn",
+		".uk", ".BR", ".brazil",
+		"🇯🇵", " 🇧🇷 ", "🇽🇰", "🇿🇿", "🇯🇵🇧🇷",
+		"+55", "+1", "+44", "+999", "+ 55",
+		"ß", "ıN", "ſE",
+		// Localized names, endonyms, demonyms, aliases, short and variant forms.
+		" brasil ", "Brazilian", "Czech Republic", "Deutschland",
+		"日本", "Ελλάδα", "Magyarország", "Ísland", "Hrvatska", "Česko",
+		"Amerika Syarikat", "சிங்கப்பூர்", "இந்தியா", "टोंगा", "टोगो",
+		"مصر", "مِصْر", "ישראל", "יִשְׂרָאֵל",
+		"São Tomé", "sao tome", "Côte d’Ivoire", "cote d ivoire",
+		"Tu\u0308rkiye", "Turkiye", "Åland", "Việt Nam",
+		"Congo (DRC)", "Congo (Republic)", "Macau",
+		// Ranking tiers, length thresholds, ties, and one-edit typos.
+		"guinea", "GUINEA", "united", "island", "stan",
+		"a", "el", "raz", "brz",
+		"Brazli", "Brazl", "Brrazil", "Brazyl", "टोंग",
+	}
+	for _, q := range countryQueries {
+		matches := search.Countries(q)
+		out := make([]string, len(matches))
+		for i, c := range matches {
+			out[i] = string(c.Alpha2)
+		}
+		s.add("search.countries", out, q)
+	}
+
+	currencyQueries := []string{
+		"", "  ", "!?", "zzzzzzzzzz",
+		"brl", " BRL ", "986", "008", "8", "ß", "ıNR",
+		"R$", "r$", "US$", "us$", "$", "£", "€", "¥", "kr", "KR",
+		"Real brasileiro", "dolar americano", "libra esterlina",
+		"Bolivar Soberano", "Bolívar Soberano",
+		"சிங்கப்பூர் டாலர்", "日本円",
+		"dollar", "peso", "franc", "dol", "euor",
+	}
+	for _, q := range currencyQueries {
+		matches := search.Currencies(q)
+		out := make([]string, len(matches))
+		for i, c := range matches {
+			out[i] = string(c.Code)
+		}
+		s.add("search.currencies", out, q)
+	}
+
+	timezoneQueries := []string{
+		"", "  ", "!?", "zzzzzzzzzz",
+		"America/Sao_Paulo", "america/sao_paulo",
+		"Asia/Calcutta", "us/eastern", "Europe/Kiev", "UTC", "Etc/UTC",
+		"São Paulo", "sao paulo", "calcutta", "kiev",
+		"new york", "Nova York", "サンパウロ", "ニューヨーク",
+		"indiana knox", "lord howe", "tokoy",
+		"日本", "Brasil", "Singapore", "சிங்கப்பூர்", "Argentina",
+	}
+	for _, q := range timezoneQueries {
+		matches := search.Timezones(q)
+		out := make([]string, len(matches))
+		for i, z := range matches {
+			out[i] = string(z.ID)
+		}
+		s.add("search.timezones", out, q)
 	}
 }
