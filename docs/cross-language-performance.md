@@ -4,7 +4,7 @@
 
 ## Methodology and fairness rules
 
-1. **Pinned dataset and identical inputs:** All languages run against the same `DATA_VERSION` (`v1.20261228.3` in the baseline below) and assert identical expected outputs on every call. The `conformance.base` workload embeds all 850+ non-holiday rows from `conformance.json` directly into static in-memory tables so JSON parsing is excluded from timed lookups.
+1. **Pinned dataset and identical inputs:** All languages run against the same `DATA_VERSION` (`v1.20261229.0` in the baseline below) and assert identical expected outputs on every call. The `conformance.base` workload embeds all 850+ non-holiday rows from `conformance.json` directly into static in-memory tables so JSON parsing is excluded from timed lookups.
 2. **Compiler dead-code prevention:** Rust probes wrap both inputs and outputs in `std::hint::black_box` (`-C opt-level=3 -C codegen-units=1 -C strip=symbols`). Go probes pass inputs through a `//go:noinline` gate and store results into an exported package-level sink (`-trimpath -ldflags="-s -w"`, `GOMAXPROCS=1`, `CGO_ENABLED=0`).
 3. **Separated lifecycle dimensions:**
    - **Artifact & delta (`artifact_B`, `delta_B`):** Stripped executable size and delta over an empty `baseline` binary for Go and Rust; loaded `.py` source payload bytes for Python (`sys.modules` under `choros.*`).
@@ -36,9 +36,9 @@ python3 -B internal/crossbench.py --langs go --suite all
 python3 -B -m unittest internal.test_crossbench
 ```
 
-## Baseline snapshot (`v1.20261228.3`)
+## Baseline snapshot (`v1.20261229.0`, `0.1.0` candidates)
 
-Measured on Linux amd64 (Go 1.27.5, `rustc` 1.100.1, Python 3.15.3), 5 trials:
+Measured on Linux amd64 (Go 1.27.5, `rustc` 1.100.1, Python 3.15.3), 7 fresh-process trials per case, after `choros-rs` added generated static sorted code/name tables and zero-allocation ASCII code comparisons and `choros-py` switched `subdivision` import indexing from tuple concatenation to list accumulation:
 
 ### Footprint and package initialization
 
@@ -49,41 +49,41 @@ Measured on Linux amd64 (Go 1.27.5, `rustc` 1.100.1, Python 3.15.3), 5 trials:
 | `baseline` | python | 0 | 0 | 0 | 0 |
 | `country` | go | 2,125,984 | 909,312 | 0 | 0 |
 | `country` | rust | 587,392 | 253,952 | 0 | 0 |
-| `country` | python | 149,683 | 149,683 | 44,687 | 1,655,264 |
+| `country` | python | 149,640 | 149,640 | 16,315 | 1,654,741 |
 | `currency` | go | 2,027,680 | 811,008 | 0 | 0 |
-| `currency` | rust | 394,880 | 61,440 | 0 | 0 |
-| `currency` | python | 149,683 | 149,683 | 45,976 | 1,655,269 |
+| `currency` | rust | 398,976 | 65,536 | 0 | 0 |
+| `currency` | python | 149,640 | 149,640 | 16,637 | 1,654,638 |
 | `subdivision` | go | 2,478,240 | 1,261,568 | 0 | 0 |
 | `subdivision` | rust | 1,341,056 | 1,007,616 | 0 | 0 |
-| `subdivision` | python | 664,819 | 664,819 | 128,079 | 3,212,321 |
+| `subdivision` | python | 665,011 | 665,011 | 22,413 | 3,210,463 |
 | `base_all` | go | 2,642,080 | 1,425,408 | 0 | 0 |
 | `base_all` | rust | 1,627,776 | 1,294,336 | 0 | 0 |
-| `base_all` | python | 664,819 | 664,819 | 128,920 | 3,212,023 |
+| `base_all` | python | 665,011 | 665,011 | 23,724 | 3,210,395 |
 
 ### Lookup latency and heap allocations
 
 | Case | go cold | go warm | go warm B (allocs) | rust cold | rust warm | rust warm B (allocs) | python cold | python warm |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| `country.by_alpha2` | 5.69 µs | 259 ns | 72 (5) | 3.47 µs | 52 ns | 0 (0) | 6.26 µs | 195 ns |
-| `country.by_alpha3` | 5.03 µs | 248 ns | 56 (4) | 4.40 µs | 129 ns | 0 (0) | 6.22 µs | 194 ns |
-| `country.by_numeric` | 4.29 µs | 201 ns | 64 (4) | 4.34 µs | 88 ns | 0 (0) | 4.94 µs | 112 ns |
-| `country.by_name.ascii` | 5.91 µs | 284 ns | 80 (5) | 20.2 µs | 14.0 µs | 1,543 (106) | 917.4 µs | 1.71 µs |
-| `country.by_name.folded` | 10.5 µs | 598 ns | 104 (6) | 16.9 µs | 10.6 µs | 1,206 (79) | 902.3 µs | 2.02 µs |
-| `country.miss` | 3.84 µs | 85 ns | 0 (0) | 5.56 µs | 275 ns | 0 (0) | 5.73 µs | 164 ns |
-| `currency.by_code` | 4.50 µs | 154 ns | 24 (2) | 3.32 µs | 40 ns | 0 (0) | 5.98 µs | 191 ns |
-| `currency.by_numeric` | 4.35 µs | 99 ns | 16 (1) | 3.58 µs | 63 ns | 0 (0) | 4.09 µs | 110 ns |
-| `currency.by_name` | 6.21 µs | 251 ns | 40 (2) | 20.7 µs | 17.2 µs | 1,879 (153) | 362.0 µs | 2.23 µs |
-| `subdivision.by_code` | 4.71 µs | 111 ns | 8 (1) | 5.05 µs | 115 ns | 5 (1) | 5.51 µs | 198 ns |
-| `subdivision.by_country` | 6.38 µs | 866 ns | 2,304 (1) | 3.52 µs | 154 ns | 2 (1) | 6.31 µs | 196 ns |
-| `subdivision.by_name.exact` | 11.1 µs | 3.09 µs | 536 (38) | 8.02 µs | 2.80 µs | 267 (28) | 85.3 µs | 35.8 µs |
-| `subdivision.by_name.partial` | 17.1 µs | 8.34 µs | 1,472 (99) | 17.5 µs | 8.74 µs | 855 (78) | 164.0 µs | 112.5 µs |
-| `subdivision.top_level` | 21.8 µs | 2.24 µs | 5,744 (6) | 5.06 µs | 155 ns | 2 (1) | 11.5 µs | 1.78 µs |
-| `subdivision.children` | 7.17 µs | 234 ns | 320 (1) | 6.74 µs | 326 ns | 7 (2) | 5.68 µs | 184 ns |
-| `subdivision.by_category` | 23.0 µs | 6.55 µs | 12,392 (64) | 6.37 µs | 1.13 µs | 343 (59) | 16.7 µs | 4.51 µs |
-| `conformance.base` | 388.7 µs | 348.4 µs | 146,272 (3079) | 17.68 ms | 17.65 ms | 1,940,664 (134985) | 3.11 ms | 1.71 ms |
+| `country.by_alpha2` | 5.14 µs | 249 ns | 72 (5) | 3.54 µs | 26 ns | 0 (0) | 6.35 µs | 192 ns |
+| `country.by_alpha3` | 5.53 µs | 232 ns | 56 (4) | 3.85 µs | 24 ns | 0 (0) | 6.46 µs | 187 ns |
+| `country.by_numeric` | 3.91 µs | 180 ns | 64 (4) | 4.83 µs | 62 ns | 0 (0) | 4.82 µs | 108 ns |
+| `country.by_name.ascii` | 5.11 µs | 288 ns | 80 (5) | 4.14 µs | 189 ns | 14 (1) | 986.1 µs | 1.66 µs |
+| `country.by_name.folded` | 7.45 µs | 640 ns | 104 (6) | 4.91 µs | 207 ns | 16 (1) | 950.9 µs | 2.15 µs |
+| `country.miss` | 2.77 µs | 80 ns | 0 (0) | 3.55 µs | 27 ns | 0 (0) | 5.77 µs | 191 ns |
+| `currency.by_code` | 4.30 µs | 155 ns | 24 (2) | 3.26 µs | 26 ns | 0 (0) | 5.17 µs | 190 ns |
+| `currency.by_numeric` | 3.65 µs | 95 ns | 16 (1) | 3.63 µs | 61 ns | 0 (0) | 3.94 µs | 105 ns |
+| `currency.by_name` | 4.91 µs | 238 ns | 40 (2) | 5.26 µs | 209 ns | 17 (1) | 368.8 µs | 2.30 µs |
+| `subdivision.by_code` | 4.43 µs | 107 ns | 8 (1) | 4.84 µs | 58 ns | 0 (0) | 5.86 µs | 216 ns |
+| `subdivision.by_country` | 6.33 µs | 845 ns | 2,304 (1) | 1.20 µs | 50 ns | 0 (0) | 5.51 µs | 200 ns |
+| `subdivision.by_name.exact` | 10.0 µs | 3.16 µs | 536 (38) | 8.25 µs | 2.44 µs | 265 (27) | 83.3 µs | 37.0 µs |
+| `subdivision.by_name.partial` | 17.9 µs | 8.32 µs | 1,472 (99) | 15.7 µs | 7.95 µs | 853 (77) | 165.9 µs | 112.2 µs |
+| `subdivision.top_level` | 18.0 µs | 2.15 µs | 5,744 (6) | 1.77 µs | 64 ns | 0 (0) | 10.6 µs | 1.78 µs |
+| `subdivision.children` | 8.40 µs | 229 ns | 320 (1) | 6.37 µs | 264 ns | 0 (0) | 5.10 µs | 196 ns |
+| `subdivision.by_category` | 23.0 µs | 6.35 µs | 12,392 (64) | 8.59 µs | 1.01 µs | 341 (58) | 14.5 µs | 4.57 µs |
+| `conformance.base` | 394.5 µs | 337.8 µs | 146,272 (3079) | 209.4 µs | 176.3 µs | 13,925 (1169) | 3.32 ms | 1.77 ms |
 
-### Key takeaways from the baseline
+### Key takeaways from the `0.1.0` snapshot
 
-- **Startup vs warm dict trade-off:** Go and Rust both initialize with **0 B heap / 0 µs** via static `.rodata` tables. Python spends ~45 ms / 1.65 MB importing `country`/`currency` (and ~128 ms / 3.21 MB when `subdivision` is loaded), which buys ~110–198 ns `O(1)` dict lookups on warm code queries.
-- **Why Go wins `conformance.base` by 50× over Rust today (348 µs vs 17.65 ms):** Go precomputes static sorted folded-name index tables (`byName`), whereas `choros-rs` currently linearly scans `COUNTRIES`/`CURRENCIES` in `by_name` and heap-allocates a `fold()` `String` per candidate (~135,000 allocations across the conformance batch). Emitting static sorted `(folded_name, index)` tables in `choros-gen` (and replacing `.to_ascii_uppercase()` heap `String`s in `subdivision` with ASCII case-insensitive byte comparison + binary search on `COUNTRIES`) will eliminate all 135k Rust allocations.
-- **Defensive copy cost in Go:** Go clones returned slices (`slices.Clone` on `Country`, `Currency`, and `subdivision.ByCountry`), accounting for the small per-call allocations (`72 B` on `ByAlpha2`, `2,304 B` on `subdivision.ByCountry("BR")`), whereas Rust returns zero-copy `&'static` references and `impl Iterator` views (`154–155 ns` on `by_country` and `top_level`).
+- **Startup vs warm dict trade-off:** Go and Rust both initialize with **0 B heap / 0 µs** via static `.rodata` tables. Python spends ~16 ms / 1.58 MiB importing `country`/`currency` (and ~22 ms / 3.06 MiB when `subdivision` is loaded — down from ~128 ms after replacing repeated tuple concatenation with list accumulation), buying ~105–216 ns `O(1)` dict lookups on warm code queries.
+- **Impact of static indexing in `choros-rs`:** Generating sorted static code and pre-folded name tables plus zero-allocation ASCII comparisons cut `choros-rs` `conformance.base` from `17.65 ms` (134,985 allocations) to **`176.3 µs`** (1,169 allocations — a **100× speedup**), dropped every code and `subdivision.{by_code,by_country,top_level,children}` lookup to **0 B / 0 allocations** (`24–64 ns`), and kept consumer binary sizes unchanged (`0 B` delta on `country`, `subdivision`, and `base_all`).
+- **Defensive copy cost in Go:** Go clones returned slices (`slices.Clone` on `Country`, `Currency`, and `subdivision.ByCountry`), accounting for its small per-call allocations (`72 B` on `ByAlpha2`, `2,304 B` on `subdivision.ByCountry("BR")`), whereas Rust returns zero-copy `&'static` borrows and `impl Iterator` views (`50–64 ns`) and Python returns frozen `tuple`/`@dataclass(frozen=True, slots=True)` singletons.
