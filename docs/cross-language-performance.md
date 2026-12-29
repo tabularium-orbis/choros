@@ -22,8 +22,13 @@
 - **Phase 2 — Holidays and business days (`--suite holidays`, implemented):**
   - `holidays.is_holiday`, `holidays.is_business_day`, `holidays.business_days_between`, `holidays.add_business_days`, `holidays.next_holiday`, plus `conformance.holidays` (all 2,187 holiday vectors from `conformance.json`).
   - Active across Go, Rust, and Python (`--suite holidays` or `--suite all`); auto-skips checkouts without a `holidays` module.
-- **Phase 3 — Extended catalogs (future parity):**
-  - `names` & `search` (cold index build vs warm ranked query, mirroring [docs/performance.md](performance.md)), `phone` (`ParseE164`, formatting), `address` (postal regex validation & rendering), `timezone`, `geo` (`SharesBorder`, `Nearest`), `group`, `locale`, `preferences`, and `travel`.
+- **Phase 3 — Timezone (`--suite timezone`, implemented):**
+  - `timezone.by_id`, `timezone.resolve.alias`, `timezone.by_country`, Windows ID conversion, nearest-zone lookup, and `conformance.timezone`.
+- **Phase 4 — Localized names (`--suite names`, implemented):**
+  - Country display and short names, region names, currency names and symbols, timezone exemplar cities, and native country endonyms. Cases measure the first lookup separately from repeated lookups and run `conformance.names` against exactly the **89 `names.*` rows** in `conformance.json` (22 country, 22 country-short, 21 timezone-city, 7 region, 7 currency, 7 currency-symbol, and 3 native-country rows).
+  - Locale fallback follows BCP 47 tags and CLDR parent locales. Cold timing includes lazy lookup setup; warm timing measures repeated calls after the first call. The names consumer footprint includes localized tables and package initialization.
+- **Phase 5 — Extended catalogs (future parity):**
+  - `search` (cold index build vs warm ranked query, mirroring [docs/performance.md](performance.md)), `phone` (`ParseE164`, formatting), `address` (postal regex validation & rendering), `geo` (`SharesBorder`, `Nearest`), `group`, `locale`, `preferences`, and `travel`.
 
 ## Reproduction
 
@@ -33,6 +38,7 @@ With `choros`, `choros-rs`, and `choros-py` checked out side by side:
 python3 -B internal/crossbench.py --trials 7 --require-all
 python3 -B internal/crossbench.py --format csv > /tmp/crossbench.csv
 python3 -B internal/crossbench.py --langs go --suite all
+python3 -B internal/crossbench.py --suite names --trials 7 --require-all
 python3 -B -m unittest internal.test_crossbench
 ```
 
@@ -87,6 +93,28 @@ Measured on Linux amd64 (Go 1.27.5, `rustc` 1.100.1, Python 3.15.3), 7 fresh-pro
 - **Startup vs warm dict trade-off:** Go and Rust both initialize with **0 B heap / 0 µs** via static `.rodata` tables. Python spends ~16 ms / 1.58 MiB importing `country`/`currency` (and ~22 ms / 3.06 MiB when `subdivision` is loaded — down from ~128 ms after replacing repeated tuple concatenation with list accumulation), buying ~105–216 ns `O(1)` dict lookups on warm code queries.
 - **Impact of static indexing in `choros-rs`:** Generating sorted static code and pre-folded name tables plus zero-allocation ASCII comparisons cut `choros-rs` `conformance.base` from `17.65 ms` (134,985 allocations) to **`176.3 µs`** (1,169 allocations — a **100× speedup**), dropped every code and `subdivision.{by_code,by_country,top_level,children}` lookup to **0 B / 0 allocations** (`24–64 ns`), and kept consumer binary sizes unchanged (`0 B` delta on `country`, `subdivision`, and `base_all`).
 - **Defensive copy cost in Go:** Go clones returned slices (`slices.Clone` on `Country`, `Currency`, and `subdivision.ByCountry`), accounting for its small per-call allocations (`72 B` on `ByAlpha2`, `2,304 B` on `subdivision.ByCountry("BR")`), whereas Rust returns zero-copy `&'static` borrows and `impl Iterator` views (`50–64 ns`) and Python returns frozen `tuple`/`@dataclass(frozen=True, slots=True)` singletons.
+
+## Names snapshot (`v1.20261229.2`, `0.4.0` candidates)
+
+Measured with Go 1.27.5, `rustc` 1.100.1, and Python 3.15.3 on Linux amd64. Each latency is the median of 7 fresh-process trials (`python3 -B internal/crossbench.py --suite names --trials 7 --require-all`). `conformance.names` checks all 89 localized lookup cases. Python allocation figures measure retained memory per call between `tracemalloc` snapshots and exclude temporary allocations released during the loop.
+
+### Names consumer footprint
+
+| Consumer | Language | Artifact (B) | Delta over baseline (B) | Init (µs) | Init heap (B) |
+|---|---|---:|---:|---:|---:|
+| `names` | go | 2,367,648 | 1,150,976 | 0 | 0 |
+| `names` | rust | 1,336,960 | 1,003,520 | 0 | 0 |
+| `names` | python | 918,737 | 918,737 | 40,140 | 5,659,631 |
+
+### Names lookup latency and heap allocations
+
+| Case | go cold | go warm | go warm B (allocs) | rust cold | rust warm | rust warm B (allocs) | python cold | python warm | python warm B (allocs) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `names.country.fallback` | 26.2 µs | 473 ns | 117 (4) | 16.9 µs | 565 ns | 130 (10) | 26.0 µs | 3.61 µs | 0 (0) |
+| `names.currency` | 21.9 µs | 387 ns | 53 (3) | 19.6 µs | 512 ns | 125 (9) | 20.8 µs | 2.49 µs | 0 (0) |
+| `names.currency_symbol` | 1.94 µs | 45 ns | 0 (0) | 12.0 µs | 95 ns | 3 (1) | 5.00 µs | 266 ns | 0 (0) |
+| `names.native_country` | 1.71 µs | 40 ns | 0 (0) | 6.79 µs | 77 ns | 2 (1) | 3.99 µs | 247 ns | 0 (0) |
+| `conformance.names` (89 rows) | 175.3 µs | 50.3 µs | 7,264 (340) | 124.1 µs | 52.9 µs | 11,084 (810) | 407.2 µs | 289.0 µs | 0 (0) |
 
 ## Holiday snapshot (`v1.20261229.0`, `0.2.0` candidates)
 

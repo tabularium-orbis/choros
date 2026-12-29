@@ -12,6 +12,7 @@ class CrossBenchTests(unittest.TestCase):
         base = crossbench.select_cases("base")
         holidays = crossbench.select_cases("holidays")
         timezone = crossbench.select_cases("timezone")
+        names = crossbench.select_cases("names")
         both = crossbench.select_cases("all")
 
         self.assertTrue(all(c.suite == "base" for c in base))
@@ -19,7 +20,9 @@ class CrossBenchTests(unittest.TestCase):
         self.assertTrue(any(c.name == "conformance.base" for c in base))
         self.assertTrue(all(c.suite == "holidays" for c in holidays))
         self.assertTrue(all(c.suite == "timezone" for c in timezone))
-        self.assertEqual(len(both), len(base) + len(holidays) + len(timezone))
+        self.assertTrue(all(c.suite == "names" for c in names))
+        self.assertTrue(any(c.name == "conformance.names" for c in names))
+        self.assertEqual(len(both), len(base) + len(holidays) + len(timezone) + len(names))
         with self.assertRaises(ValueError):
             crossbench.select_cases("unknown")
 
@@ -91,6 +94,16 @@ class CrossBenchTests(unittest.TestCase):
         self.assertEqual(rows[4], (7, "Eastern Standard Time", "CA", 1, 0.0, 0.0, "America/Toronto", 0))
         self.assertEqual(rows[5], (9, "", "", 0, -23.5505, -46.6333, "America/Sao_Paulo", 0))
         self.assertEqual(rows[6], (9, "", "", 0, 91.0, 0.0, "", -1))
+
+    def test_encode_names_conformance(self) -> None:
+        rows = crossbench.encode_names_conformance([
+            {"function": "names.country", "args": ["BR", "pt-BR"], "want": "Brasil"},
+            {"function": "names.currency_symbol", "args": ["ZZZ", "en"], "want": None},
+            {"function": "timezone.by_id", "args": ["UTC"], "want": "UTC"},
+        ])
+        self.assertEqual(rows, [(0, "BR", "pt-BR", "Brasil", 0), (4, "ZZZ", "en", "", -1)])
+        with self.assertRaisesRegex(ValueError, "no names conformance"):
+            crossbench.encode_names_conformance([])
 
     def test_markdown_and_csv_formatting(self) -> None:
         footprints = [

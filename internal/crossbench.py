@@ -4,9 +4,8 @@
 Runs strictly out-of-tree in a temporary directory so sibling checkouts of
 choros-rs and choros-py remain completely untouched (no target/ locks, no .pyc
 files). Defaults to the shared base catalog suite (country, currency,
-subdivision, plus the full non-holiday conformance batch); holidays are staged
-behind --suite holidays / --suite all and automatically skip languages that have
-not implemented holiday calendars yet.
+subdivision, plus the full non-holiday conformance batch); holidays, timezone,
+and localized names are staged behind their --suite options / --suite all.
 """
 
 from __future__ import annotations
@@ -352,6 +351,37 @@ TIMEZONE_CASES: tuple[Case, ...] = (
     ),
 )
 
+NAMES_CASES: tuple[Case, ...] = (
+    Case("names.country.fallback", "names", 10_000, "SA", "es-CO",
+         'v, ok := names.Country(choros.Alpha2(a), b); return ok && v == "Arabia Saudita"',
+         'choros::names::country(a, b) == Some("Arabia Saudita")',
+         'names.country(a, b) == "Arabia Saudita"'),
+    Case("names.currency", "names", 10_000, "USD", "pt-BR",
+         'v, ok := names.Currency(currency.Code(a), b); return ok && v == "Dólar americano"',
+         'choros::names::currency(a, b) == Some("Dólar americano")',
+         'names.currency(a, b) == "Dólar americano"'),
+    Case("names.currency_symbol", "names", 10_000, "USD", "en",
+         'v, ok := names.CurrencySymbol(currency.Code(a), b); return ok && v == "$"',
+         'choros::names::currency_symbol(a, b) == Some("$")',
+         'names.currency_symbol(a, b) == "$"'),
+    Case("names.native_country", "names", 10_000, "BR", "",
+         'v, ok := names.NativeCountry(choros.Alpha2(a)); return ok && v == "Brasil"',
+         'choros::names::native_country(a) == Some("Brasil")',
+         'names.native_country(a) == "Brasil"'),
+    Case("conformance.names", "names", 100, "", "", "return runNamesConformance()",
+         "run_names_conformance()", "run_names_conformance()"),
+)
+
+NAMES_CONFORMANCE_OPS: dict[str, int] = {
+    "names.country": 0,
+    "names.country_short": 1,
+    "names.region": 2,
+    "names.currency": 3,
+    "names.currency_symbol": 4,
+    "names.timezone_city": 5,
+    "names.native_country": 6,
+}
+
 CONFORMANCE_OPS: dict[str, int] = {
     "country.by_alpha2": 0,
     "country.by_alpha3": 1,
@@ -397,6 +427,7 @@ FOOTPRINT_CONSUMERS = (
     "subdivision",
     "holidays",
     "timezone",
+    "names",
     "base_all",
 )
 
@@ -429,8 +460,10 @@ def select_cases(suite: str) -> list[Case]:
         return list(HOLIDAY_CASES)
     if suite == "timezone":
         return list(TIMEZONE_CASES)
+    if suite == "names":
+        return list(NAMES_CASES)
     if suite == "all":
-        return [*BASE_CASES, *HOLIDAY_CASES, *TIMEZONE_CASES]
+        return [*BASE_CASES, *HOLIDAY_CASES, *TIMEZONE_CASES, *NAMES_CASES]
     raise ValueError(f"unknown suite: {suite}")
 
 
@@ -582,6 +615,22 @@ def encode_timezone_conformance(
     return rows
 
 
+def encode_names_conformance(cases: list[dict]) -> list[tuple[int, str, str, str, int]]:
+    rows = []
+    for case in cases:
+        op = NAMES_CONFORMANCE_OPS.get(case.get("function", ""))
+        if op is None:
+            continue
+        args = case.get("args", [])
+        a = str(args[0]) if args else ""
+        b = str(args[1]) if len(args) > 1 else ""
+        want = case.get("want")
+        rows.append((op, a, b, "" if want is None else str(want), -1 if want is None else 0))
+    if not rows:
+        raise ValueError("no names conformance cases found")
+    return rows
+
+
 def load_conformance_raw(
     go_root: Path,
     rs_root: Path | None,
@@ -637,13 +686,14 @@ def measure_go(
     conformance_rows: list[tuple[int, str, str, str, int]],
     holiday_rows: list[tuple[int, str, int, int, int, int, int, int, int, int, int, int, int, int]],
     timezone_rows: list[tuple[int, str, str, int, float, float, str, int]],
+    names_rows: list[tuple[int, str, str, str, int]],
     trials: int,
     temp_dir: Path,
 ) -> tuple[list[dict], list[dict]]:
     mod = go_module_path(go_root)
     work = temp_dir / "go"
     work.mkdir(parents=True, exist_ok=True)
-    env = dict(os.environ, GOMAXPROCS="1", CGO_ENABLED="0")
+    env = dict(os.environ, GOMAXPROCS="1", CGO_ENABLED="0", GOCACHE=str(work / "gocache"))
     init_re = re.compile(
         r"^init " + re.escape(mod) + r"(?:/\S+)? @\S+ ms, ([0-9.]+) ms clock, (\d+) bytes",
         re.M,
@@ -651,6 +701,7 @@ def measure_go(
 
     need_holidays = any(c.suite == "holidays" for c in cases)
     need_timezone = any(c.suite == "timezone" for c in cases)
+    need_names = any(c.suite == "names" for c in cases)
     consumer_bodies = {
         "baseline": ("", "return true"),
         "country": (f'import "{mod}"\n', '_, ok := choros.ByAlpha2("BR"); return ok'),
@@ -667,6 +718,7 @@ def measure_go(
             f'import "{mod}/timezone"\n',
             '_, ok := timezone.ByID("America/Sao_Paulo"); return ok',
         ),
+        "names": (f'import "{mod}/names"\n', '_, ok := names.Country("BR", "pt-BR"); return ok'),
         "base_all": (
             f'import (\n\t"{mod}"\n\t"{mod}/currency"\n\t"{mod}/subdivision"\n)\n',
             '_, ok1 := choros.ByAlpha2("BR"); _, ok2 := currency.ByCode("BRL"); '
@@ -679,7 +731,7 @@ def measure_go(
     active_consumers = [
         c
         for c in FOOTPRINT_CONSUMERS
-        if (c != "holidays" or need_holidays) and (c != "timezone" or need_timezone)
+        if (c != "holidays" or need_holidays) and (c != "timezone" or need_timezone) and (c != "names" or need_names)
     ]
     for consumer in active_consumers:
         imports, body = consumer_bodies[consumer]
@@ -731,6 +783,7 @@ def measure_go(
     need_conformance = any(c.name == "conformance.base" for c in cases)
     need_holiday_conf = any(c.name == "conformance.holidays" for c in cases)
     need_timezone_conf = any(c.name == "conformance.timezone" for c in cases)
+    need_names_conf = any(c.name == "conformance.names" for c in cases)
     imports = [
         '"fmt"',
         '"os"',
@@ -745,6 +798,9 @@ def measure_go(
     if need_holidays:
         imports.append(f'"{mod}/holidays"')
     if need_timezone:
+        imports.append(f'"{mod}/timezone"')
+    if need_names:
+        imports.append(f'"{mod}/names"')
         imports.append(f'"{mod}/timezone"')
 
     conf_lines = ["func runConformance() bool { return true }"]
@@ -933,7 +989,34 @@ func runHolidayConformance() bool {
     bench_exe = work / "bench"
     import_block = "\n\t".join(imports)
     switch_block = "\n".join(switch_arms)
-    helpers_block = "\n".join([*helper_lines, *conf_lines, *tz_conf_lines])
+    name_conf_lines = ["func runNamesConformance() bool { return true }"]
+    if need_names_conf:
+        name_entries = ",\n\t".join(
+            f"{{{op}, {_go_str(a)}, {_go_str(b)}, {_go_str(want)}, {want_int}}}"
+            for op, a, b, want, want_int in names_rows
+        )
+        name_conf_lines = [
+            "type namesConfRow struct { op int; a, b, want string; wantInt int }",
+            f"var namesConfTable = []namesConfRow{{\n\t{name_entries},\n}}",
+            """func runNamesConformance() bool {
+    for _, r := range namesConfTable {
+        var got string
+        var ok bool
+        switch r.op {
+        case 0: got, ok = names.Country(choros.Alpha2(r.a), r.b)
+        case 1: got, ok = names.CountryShort(choros.Alpha2(r.a), r.b)
+        case 2: got, ok = names.Region(choros.RegionCode(r.a), r.b)
+        case 3: got, ok = names.Currency(currency.Code(r.a), r.b)
+        case 4: got, ok = names.CurrencySymbol(currency.Code(r.a), r.b)
+        case 5: got, ok = names.TimezoneCity(timezone.ID(r.a), r.b)
+        case 6: got, ok = names.NativeCountry(choros.Alpha2(r.a))
+        }
+        if (r.wantInt < 0 && ok) || (r.wantInt == 0 && (!ok || got != r.want)) { return false }
+    }
+    return true
+}""",
+        ]
+    helpers_block = "\n".join([*helper_lines, *conf_lines, *tz_conf_lines, *name_conf_lines])
     bench_src.write_text(
         f"""package main
 
@@ -1059,6 +1142,7 @@ def measure_rust(
     conformance_rows: list[tuple[int, str, str, str, int]],
     holiday_rows: list[tuple[int, str, int, int, int, int, int, int, int, int, int, int, int, int]],
     timezone_rows: list[tuple[int, str, str, int, float, float, str, int]],
+    names_rows: list[tuple[int, str, str, str, int]],
     trials: int,
     temp_dir: Path,
 ) -> tuple[list[dict], list[dict]]:
@@ -1090,6 +1174,8 @@ def measure_rust(
     need_holidays = has_holidays and any(c.suite == "holidays" for c in cases)
     has_timezone = (rs_root / "src" / "timezone.rs").is_file()
     need_timezone = has_timezone and any(c.suite == "timezone" for c in cases)
+    has_names = (rs_root / "src" / "names.rs").is_file()
+    need_names = has_names and any(c.suite == "names" for c in cases)
     consumer_bodies = {
         "baseline": ("false", "std::hint::black_box(true)"),
         "country": (
@@ -1112,6 +1198,10 @@ def measure_rust(
             "true",
             'choros::timezone::by_id(std::hint::black_box("America/Sao_Paulo")).is_some()',
         ),
+        "names": (
+            "true",
+            'choros::names::country(std::hint::black_box("BR"), std::hint::black_box("pt-BR")).is_some()',
+        ),
         "base_all": (
             "true",
             'choros::country::by_alpha2(std::hint::black_box("BR")).is_some() && '
@@ -1125,7 +1215,7 @@ def measure_rust(
     active_consumers = [
         c
         for c in FOOTPRINT_CONSUMERS
-        if (c != "holidays" or need_holidays) and (c != "timezone" or need_timezone)
+        if (c != "holidays" or need_holidays) and (c != "timezone" or need_timezone) and (c != "names" or need_names)
     ]
     for consumer in active_consumers:
         needs_extern, expr = consumer_bodies[consumer]
@@ -1170,7 +1260,7 @@ def measure_rust(
     supported_cases = [
         c
         for c in cases
-        if (c.suite != "holidays" or has_holidays) and (c.suite != "timezone" or has_timezone)
+        if (c.suite != "holidays" or has_holidays) and (c.suite != "timezone" or has_timezone) and (c.suite != "names" or has_names)
     ]
     if not supported_cases:
         return footprints, []
@@ -1178,6 +1268,7 @@ def measure_rust(
     need_conformance = any(c.name == "conformance.base" for c in supported_cases)
     need_holiday_conf = has_holidays and any(c.name == "conformance.holidays" for c in supported_cases)
     need_timezone_conf = has_timezone and any(c.name == "conformance.timezone" for c in supported_cases)
+    need_names_conf = any(c.name == "conformance.names" for c in supported_cases)
     day_helper = (
         "fn day(y: i32, m: u8, d: u8) -> choros::Date { choros::Date::new(y, m, d).unwrap() }\n"
         if need_holidays
@@ -1338,6 +1429,30 @@ fn run_timezone_conformance() -> bool {{
     true
 }}"""
 
+    name_conf_code = "#[allow(dead_code)]\nfn run_names_conformance() -> bool { true }"
+    if need_names_conf:
+        name_entries = ",\n    ".join(
+            f"({op}u8, {_rs_str(a)}, {_rs_str(b)}, {_rs_str(want)}, {want_int}i8)"
+            for op, a, b, want, want_int in names_rows
+        )
+        name_conf_code = f"""static NAME_TABLE: &[(u8, &str, &str, &str, i8)] = &[{name_entries}];
+fn run_names_conformance() -> bool {{
+    for &(op, a, b, want, want_int) in NAME_TABLE {{
+        let got: Option<String> = match op {{
+            0 => choros::names::country(a, b).map(str::to_owned),
+            1 => choros::names::country_short(a, b).map(str::to_owned),
+            2 => choros::names::region(a, b).map(str::to_owned),
+            3 => choros::names::currency(a, b).map(str::to_owned),
+            4 => choros::names::currency_symbol(a, b).map(str::to_owned),
+            5 => choros::names::timezone_city(a, b),
+            6 => choros::names::native_country(a).map(str::to_owned),
+            _ => return false,
+        }};
+        if (got.is_none() && want_int >= 0) || (got.is_some() && (want_int < 0 || got.as_deref() != Some(want))) {{ return false; }}
+    }}
+    true
+}}"""
+
     arms = []
     for c in supported_cases:
         arms.append(
@@ -1405,6 +1520,7 @@ fn snap() -> (u64, u64) {{
 {conf_code}
 {hol_conf_code}
 {tz_conf_code}
+{name_conf_code}
 
 #[inline(never)]
 fn dispatch(name: &str) -> bool {{
@@ -1503,6 +1619,7 @@ def measure_python(
     conformance_rows: list[tuple[int, str, str, str, int]],
     holiday_rows: list[tuple[int, str, int, int, int, int, int, int, int, int, int, int, int, int]],
     timezone_rows: list[tuple[int, str, str, int, float, float, str, int]],
+    names_rows: list[tuple[int, str, str, str, int]],
     trials: int,
     temp_dir: Path,
 ) -> tuple[list[dict], list[dict]]:
@@ -1516,6 +1633,8 @@ def measure_python(
     need_holidays = has_holidays and any(c.suite == "holidays" for c in cases)
     has_timezone = (pkg_dir / "timezone.py").is_file()
     need_timezone = has_timezone and any(c.suite == "timezone" for c in cases)
+    has_names = (pkg_dir / "names.py").is_file()
+    need_names = has_names and any(c.suite == "names" for c in cases)
     consumer_imports = {
         "baseline": "",
         "country": "import choros.country",
@@ -1523,6 +1642,7 @@ def measure_python(
         "subdivision": "import choros.subdivision",
         "holidays": "import choros.holidays",
         "timezone": "import choros.timezone",
+        "names": "import choros.names",
         "base_all": "import choros.country, choros.currency, choros.subdivision",
     }
 
@@ -1530,7 +1650,7 @@ def measure_python(
     active_consumers = [
         c
         for c in FOOTPRINT_CONSUMERS
-        if (c != "holidays" or need_holidays) and (c != "timezone" or need_timezone)
+        if (c != "holidays" or need_holidays) and (c != "timezone" or need_timezone) and (c != "names" or need_names)
     ]
     for consumer in active_consumers:
         stmt = consumer_imports[consumer]
@@ -1599,7 +1719,7 @@ def measure_python(
     supported_cases = [
         c
         for c in cases
-        if (c.suite != "holidays" or has_holidays) and (c.suite != "timezone" or has_timezone)
+        if (c.suite != "holidays" or has_holidays) and (c.suite != "timezone" or has_timezone) and (c.suite != "names" or has_names)
     ]
     if not supported_cases:
         return footprints, []
@@ -1619,8 +1739,11 @@ def measure_python(
     conf_data = repr(tuple(conformance_rows)) if need_conformance else "()"
     hol_data = repr(tuple(holiday_rows)) if need_holiday_conf else "()"
     tz_data = repr(tuple(timezone_rows)) if need_timezone_conf else "()"
+    need_names_conf = has_names and any(c.name == "conformance.names" for c in supported_cases)
+    name_data = repr(tuple(names_rows)) if need_names_conf else "()"
     hol_import = "from choros import holidays\n" if need_holidays else ""
     tz_import = "from choros import Coordinates, timezone\n" if need_timezone else ""
+    name_import = "from choros import names\n" if need_names else ""
 
     runner.write_text(
         f"""import datetime
@@ -1628,11 +1751,44 @@ import sys
 import time
 import tracemalloc
 from choros import country, currency, subdivision
-{hol_import}{tz_import}
+{name_import}{hol_import}{tz_import}
 day = datetime.date
 CONF_TABLE = {conf_data}
 HOL_TABLE = {hol_data}
 TZ_TABLE = {tz_data}
+NAME_TABLE = {name_data}
+
+def run_names_conformance() -> bool:
+    for op, a, b, want, want_int in NAME_TABLE:
+        fn = (names.country, names.country_short, names.region, names.currency,
+              names.currency_symbol, names.timezone_city, names.native_country)[op]
+        got = fn(a) if op == 6 else fn(a, b)
+        if (got is None) != (want_int < 0) or (got is not None and got != want):
+            return False
+    return True
+NAME_TABLE = {name_data}
+
+def run_names_conformance() -> bool:
+    for op, a, b, want, want_int in NAME_TABLE:
+        if op == 0:
+            got = names.country(a, b)
+        elif op == 1:
+            got = names.country_short(a, b)
+        elif op == 2:
+            got = names.region(a, b)
+        elif op == 3:
+            got = names.currency(a, b)
+        elif op == 4:
+            got = names.currency_symbol(a, b)
+        elif op == 5:
+            got = names.timezone_city(a, b)
+        elif op == 6:
+            got = names.native_country(a)
+        else:
+            return False
+        if (got is None) != (want_int < 0) or (got is not None and got != want):
+            return False
+    return True
 
 
 def run_timezone_conformance() -> bool:
@@ -1812,7 +1968,7 @@ if __name__ == "__main__":
             py_iters = 1_000
         elif c.name in ("conformance.base", "conformance.holidays"):
             py_iters = 25
-        elif c.name == "conformance.timezone":
+        elif c.name in ("conformance.timezone", "conformance.names"):
             py_iters = 100
         time_runs = [
             list(
@@ -1949,7 +2105,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument(
         "--suite",
-        choices=("base", "holidays", "timezone", "all"),
+        choices=("base", "holidays", "timezone", "names", "all"),
         default="base",
         help="benchmark suite to run (default: base)",
     )
@@ -2023,18 +2179,20 @@ def main(argv: list[str] | None = None) -> int:
         need_base_conf = any(c.name == "conformance.base" for c in cases)
         need_hol_conf = any(c.name == "conformance.holidays" for c in cases)
         need_tz_conf = any(c.name == "conformance.timezone" for c in cases)
+        need_names_conf = any(c.name == "conformance.names" for c in cases)
         raw_conf = (
             load_conformance_raw(go_root, rs_root, py_root, temp_dir)
-            if (need_base_conf or need_hol_conf or need_tz_conf)
+            if (need_base_conf or need_hol_conf or need_tz_conf or need_names_conf)
             else []
         )
         conformance_rows = encode_base_conformance(raw_conf) if need_base_conf else []
         holiday_rows = encode_holiday_conformance(raw_conf) if need_hol_conf else []
         timezone_rows = encode_timezone_conformance(raw_conf) if need_tz_conf else []
+        names_rows = encode_names_conformance(raw_conf) if need_names_conf else []
 
         if "go" in wanted_langs and (go_root / "go.mod").is_file():
             fp, res = measure_go(
-                go_root, cases, conformance_rows, holiday_rows, timezone_rows, args.trials, temp_dir
+                go_root, cases, conformance_rows, holiday_rows, timezone_rows, names_rows, args.trials, temp_dir
             )
             if not args.skip_footprints:
                 all_footprints.extend(fp)
@@ -2042,7 +2200,7 @@ def main(argv: list[str] | None = None) -> int:
 
         if "rust" in wanted_langs and rs_root is not None and (rs_root / "src" / "lib.rs").is_file():
             fp, res = measure_rust(
-                rs_root, cases, conformance_rows, holiday_rows, timezone_rows, args.trials, temp_dir
+                rs_root, cases, conformance_rows, holiday_rows, timezone_rows, names_rows, args.trials, temp_dir
             )
             if not args.skip_footprints:
                 all_footprints.extend(fp)
@@ -2054,7 +2212,7 @@ def main(argv: list[str] | None = None) -> int:
             and (py_root / "src" / "choros" / "__init__.py").is_file()
         ):
             fp, res = measure_python(
-                py_root, cases, conformance_rows, holiday_rows, timezone_rows, args.trials, temp_dir
+                py_root, cases, conformance_rows, holiday_rows, timezone_rows, names_rows, args.trials, temp_dir
             )
             if not args.skip_footprints:
                 all_footprints.extend(fp)
