@@ -18,6 +18,7 @@ import (
 	"github.com/tabularium-orbis/choros/currency"
 	"github.com/tabularium-orbis/choros/holidays"
 	"github.com/tabularium-orbis/choros/subdivision"
+	"github.com/tabularium-orbis/choros/timezone"
 )
 
 const testVersion = "v1.20261228.1"
@@ -186,6 +187,55 @@ func TestWeekend(t *testing.T) {
 	} {
 		if got := weekend(country); !slices.Equal(got, want) {
 			t.Errorf("weekend(%s) = %v, want %v", country, got, want)
+		}
+	}
+}
+
+func TestTimezonesRoundTrip(t *testing.T) {
+	cat := decode[timezoneCatalog](t, exported(t)["timezones.json"])
+	all := timezone.All()
+	if len(cat.Zones) != len(all) {
+		t.Fatalf("%d zones exported, want %d", len(cat.Zones), len(all))
+	}
+	byCountry := make(map[choros.Alpha2][]timezone.ID)
+	for i, z := range cat.Zones {
+		want := all[i]
+		if z.ID != want.ID || !slices.Equal(z.Countries, want.Countries) || z.Coordinates != want.Coordinates || z.Comment != want.Comment {
+			t.Errorf("zone[%d] = %+v, want %+v", i, z, want)
+		}
+		if !slices.Equal(z.Aliases, timezone.Aliases(want.ID)) {
+			t.Errorf("%s: aliases = %v, want %v", z.ID, z.Aliases, timezone.Aliases(want.ID))
+		}
+		wantWin, _ := timezone.ToWindows(want.ID)
+		if z.Windows != wantWin {
+			t.Errorf("%s: windows = %q, want %q", z.ID, z.Windows, wantWin)
+		}
+		for _, cc := range z.Countries {
+			byCountry[cc] = append(byCountry[cc], z.ID)
+		}
+	}
+	for _, c := range choros.All() {
+		var wantIDs []timezone.ID
+		for _, z := range timezone.ByCountry(c.Alpha2) {
+			wantIDs = append(wantIDs, z.ID)
+		}
+		if !slices.Equal(byCountry[c.Alpha2], wantIDs) {
+			t.Errorf("by_country(%s) = %v, want %v", c.Alpha2, byCountry[c.Alpha2], wantIDs)
+		}
+	}
+	if len(cat.Windows) < 100 {
+		t.Fatalf("only %d windows zones exported", len(cat.Windows))
+	}
+	for _, w := range cat.Windows {
+		wantDefault, ok := timezone.FromWindows(w.Name)
+		if !ok || w.Default != wantDefault {
+			t.Errorf("windows %q default = %q, want (%q, %v)", w.Name, w.Default, wantDefault, ok)
+		}
+		for cc, gotID := range w.Territories {
+			wantID, ok := timezone.FromWindows(w.Name, cc)
+			if !ok || gotID != wantID {
+				t.Errorf("windows %q[%s] = %q, want (%q, %v)", w.Name, cc, gotID, wantID, ok)
+			}
 		}
 	}
 }

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"math"
 	"reflect"
 	"slices"
 	"strings"
@@ -175,6 +176,11 @@ func TestKnownCases(t *testing.T) {
 		{Function: "subdivision.by_country", Args: []any{"ZZ"}, Want: []any{}},
 		{Function: "holidays.is_business_day", Args: []any{"US", "2026-12-25"}, Want: false},
 		{Function: "holidays.is_business_day", Args: []any{"ZZ", "2026-01-01"}, Error: noCoverage},
+		{Function: "timezone.by_id", Args: []any{"america/sao_paulo"}, Want: "America/Sao_Paulo"},
+		{Function: "timezone.canonical", Args: []any{"Asia/Calcutta"}, Want: "Asia/Kolkata"},
+		{Function: "timezone.from_windows", Args: []any{"Eastern Standard Time", "CA"}, Want: "America/Toronto"},
+		{Function: "timezone.to_windows", Args: []any{" etc/utc "}, Want: "UTC"},
+		{Function: "timezone.nearest", Args: []any{-23.5505, -46.6333}, Want: "America/Sao_Paulo"},
 	} {
 		if !slices.ContainsFunc(cases, func(c testCase) bool { return reflect.DeepEqual(c, want) }) {
 			t.Errorf("no exported case matches %+v", want)
@@ -187,7 +193,125 @@ func TestKnownCases(t *testing.T) {
 		}
 		seen[c.Function] = true
 	}
-	if len(seen) != 19 {
+	if len(seen) != 29 {
 		t.Errorf("%d functions covered: %v", len(seen), seen)
+	}
+}
+
+func TestTimezoneCasesFollowFromExport(t *testing.T) {
+	members := exported(t)
+	cat := decode[timezoneCatalog](t, members["timezones.json"])
+
+	byID := make(map[string]exportedZone, len(cat.Zones))
+	aliasToCanon := make(map[string]string)
+	byCountry := make(map[string][]any)
+	for _, z := range cat.Zones {
+		byID[textfold.LowerASCII(string(z.ID))] = z
+		for _, a := range z.Aliases {
+			aliasToCanon[textfold.LowerASCII(a)] = string(z.ID)
+		}
+		for _, cc := range z.Countries {
+			byCountry[string(cc)] = append(byCountry[string(cc)], string(z.ID))
+		}
+	}
+	byWin := make(map[string]windowsZone, len(cat.Windows))
+	for _, w := range cat.Windows {
+		byWin[textfold.LowerASCII(w.Name)] = w
+	}
+
+	canonical := func(raw string) (string, bool) {
+		k := textfold.LowerASCII(strings.TrimSpace(raw))
+		if z, ok := byID[k]; ok {
+			return string(z.ID), true
+		}
+		c, ok := aliasToCanon[k]
+		return c, ok
+	}
+
+	checked := 0
+	for _, c := range decode[[]testCase](t, members["conformance.json"]) {
+		if !strings.HasPrefix(c.Function, "timezone.") {
+			continue
+		}
+		checked++
+		var got any
+		switch c.Function {
+		case "timezone.by_id":
+			if z, ok := byID[textfold.LowerASCII(strings.TrimSpace(c.Args[0].(string)))]; ok {
+				got = string(z.ID)
+			}
+		case "timezone.canonical", "timezone.resolve":
+			if id, ok := canonical(c.Args[0].(string)); ok {
+				got = id
+			}
+		case "timezone.is_alias":
+			_, got = aliasToCanon[textfold.LowerASCII(strings.TrimSpace(c.Args[0].(string)))]
+		case "timezone.aliases":
+			out := []any{}
+			if z, ok := byID[textfold.LowerASCII(strings.TrimSpace(c.Args[0].(string)))]; ok {
+				for _, a := range z.Aliases {
+					out = append(out, a)
+				}
+			}
+			got = out
+		case "timezone.countries_for":
+			out := []any{}
+			if z, ok := byID[textfold.LowerASCII(strings.TrimSpace(c.Args[0].(string)))]; ok {
+				for _, cc := range z.Countries {
+					out = append(out, string(cc))
+				}
+			}
+			got = out
+		case "timezone.by_country":
+			cc := textfold.Code(c.Args[0].(string))
+			if ids := byCountry[cc]; ids != nil {
+				got = ids
+			} else {
+				got = []any{}
+			}
+		case "timezone.from_windows":
+			if w, ok := byWin[textfold.LowerASCII(strings.TrimSpace(c.Args[0].(string)))]; ok {
+				res := w.Default
+				if len(c.Args) > 1 {
+					if cc := choros.Alpha2(textfold.Code(c.Args[1].(string))); cc != "" {
+						if override, ok := w.Territories[cc]; ok {
+							res = override
+						}
+					}
+				}
+				got = string(res)
+			}
+		case "timezone.to_windows":
+			raw := textfold.LowerASCII(strings.TrimSpace(c.Args[0].(string)))
+			if raw == "utc" || raw == "etc/utc" {
+				got = "UTC"
+			} else if id, ok := canonical(c.Args[0].(string)); ok {
+				if w := byID[textfold.LowerASCII(id)].Windows; w != "" {
+					got = w
+				}
+			}
+		case "timezone.nearest":
+			lat, lon := c.Args[0].(float64), c.Args[1].(float64)
+			if math.Abs(lat) <= 90 && math.Abs(lon) <= 180 {
+				bestID := ""
+				bestDist := math.MaxFloat64
+				p := choros.Coordinates{Latitude: lat, Longitude: lon}
+				for _, z := range cat.Zones {
+					if d := p.DistanceKm(z.Coordinates); d < bestDist {
+						bestDist = d
+						bestID = string(z.ID)
+					}
+				}
+				got = bestID
+			}
+		default:
+			t.Fatalf("unhandled timezone function %s", c.Function)
+		}
+		if !reflect.DeepEqual(got, c.Want) {
+			t.Errorf("%s%v = %#v, want %#v", c.Function, c.Args, got, c.Want)
+		}
+	}
+	if checked < 100 {
+		t.Errorf("only %d timezone cases checked", checked)
 	}
 }

@@ -16,6 +16,7 @@ Pin a release and its checksum. Published files are never replaced.
 | `currencies.json` | `currency.All()` |
 | `subdivisions.json` | `subdivision.All()` |
 | `holidays.json` | Every supported national and subdivision calendar |
+| `timezones.json` | Canonical IANA zones (`zone1970.tab`), legacy aliases (`backward`), and CLDR Windows mappings (`windowsZones.json`) |
 | `conformance.json` | Calls and their expected results |
 | `LICENSE`, `NOTICE`, `LICENSES/`, `docs/data-licenses.md` | Terms and required attributions. Keep them with the data. |
 
@@ -39,6 +40,15 @@ Files are UTF-8 with everything under a `choros-data-<tag>/` directory. An absen
 - `weekend` lists the country's CLDR weekend days.
 - `date` is a civil date without a time zone.
 - `status` separates `confirmed` dates from `calculated` and `provisional` ones.
+
+## Reading the time zones
+
+- `zones` lists canonical IANA time zones in `zone1970.tab` order (primary zones first per country, with `XK` appended to `Europe/Belgrade`).
+- `by_country` preserves the order in `zones`.
+- Zone ID, alias, and Windows name lookups trim surrounding space and ignore ASCII case.
+- `by_id` matches only canonical geographic zones (`UTC` and `Etc/UTC` are not in `zones`). `canonical` and `resolve` also accept legacy aliases from `aliases`. `is_alias` is true only for legacy aliases, never for canonical IDs.
+- `from_windows` resolves territory overrides in `windows[].territories` first, falling back to `windows[].default` (`"UTC"` maps to `"Etc/UTC"`). `to_windows` accepts canonical IDs, legacy aliases, `"UTC"`, and `"Etc/UTC"`.
+- `nearest` uses the WGS-84 Haversine great-circle distance (mean Earth radius `6371.0088 km`), breaking ties by the first entry in `zones`, and returns no match for non-finite coordinates or values outside `±90°` latitude / `±180°` longitude.
 
 ## Test cases
 
