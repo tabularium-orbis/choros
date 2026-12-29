@@ -7,6 +7,7 @@ import (
 	"github.com/tabularium-orbis/choros"
 	"github.com/tabularium-orbis/choros/currency"
 	"github.com/tabularium-orbis/choros/holidays"
+	"github.com/tabularium-orbis/choros/names"
 	"github.com/tabularium-orbis/choros/subdivision"
 	"github.com/tabularium-orbis/choros/timezone"
 )
@@ -43,6 +44,7 @@ func conformance() []testCase {
 	s.subdivisions()
 	s.holidays()
 	s.timezones()
+	s.localizedNames()
 	return s
 }
 
@@ -312,5 +314,34 @@ func (s *suite) timezones() {
 	} {
 		z, _ := timezone.Nearest(coords)
 		s.lookup("timezone.nearest", string(z.ID), z.ID != "", coords.Latitude, coords.Longitude)
+	}
+}
+
+func (s *suite) localizedNames() {
+	short, ok := names.CountryShort("US", "eng")
+	s.lookup("names.country_short", short, ok, "US", "eng")
+	parent, ok := names.Country("SA", "es-CO")
+	s.lookup("names.country", parent, ok, "SA", "es-CO")
+	for _, loc := range []string{"en", "pt-BR", " PT_br-u-nu-latn ", "es-MX", "zh-Hant-TW", "zh-TW", "zz"} {
+		for _, code := range []choros.Alpha2{"BR", "US", "ZZ"} {
+			name, ok := names.Country(code, loc)
+			s.lookup("names.country", name, ok, string(code), loc)
+			short, ok := names.CountryShort(code, loc)
+			s.lookup("names.country_short", short, ok, string(code), loc)
+		}
+		region, ok := names.Region("019", loc)
+		s.lookup("names.region", region, ok, "019", loc)
+		cur, ok := names.Currency("USD", loc)
+		s.lookup("names.currency", cur, ok, "USD", loc)
+		sym, ok := names.CurrencySymbol("USD", loc)
+		s.lookup("names.currency_symbol", sym, ok, "USD", loc)
+		for _, id := range []timezone.ID{"America/Sao_Paulo", "US/Eastern", "Invalid/Zone"} {
+			city, ok := names.TimezoneCity(id, loc)
+			s.lookup("names.timezone_city", city, ok, string(id), loc)
+		}
+	}
+	for _, code := range []choros.Alpha2{"BR", "JP", "ZZ"} {
+		name, ok := names.NativeCountry(code)
+		s.lookup("names.native_country", name, ok, string(code))
 	}
 }

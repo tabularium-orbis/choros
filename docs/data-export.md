@@ -17,6 +17,7 @@ Pin a release and its checksum. Published files are never replaced.
 | `subdivisions.json` | `subdivision.All()` |
 | `holidays.json` | Every supported national and subdivision calendar |
 | `timezones.json` | Canonical IANA zones (`zone1970.tab`), legacy aliases (`backward`), and CLDR Windows mappings (`windowsZones.json`) |
+| `names.json` | Localized display names and locale fallback tables |
 | `conformance.json` | Calls and their expected results |
 | `LICENSE`, `NOTICE`, `LICENSES/`, `docs/data-licenses.md` | Terms and required attributions. Keep them with the data. |
 
@@ -49,6 +50,34 @@ Files are UTF-8 with everything under a `choros-data-<tag>/` directory. An absen
 - `by_id` matches only canonical geographic zones (`UTC` and `Etc/UTC` are not in `zones`). `canonical` and `resolve` also accept legacy aliases from `aliases`. `is_alias` is true only for legacy aliases, never for canonical IDs.
 - `from_windows` resolves territory overrides in `windows[].territories` first, falling back to `windows[].default` (`"UTC"` maps to `"Etc/UTC"`). `to_windows` accepts canonical IDs, legacy aliases, `"UTC"`, and `"Etc/UTC"`.
 - `nearest` uses the WGS-84 Haversine great-circle distance (mean Earth radius `6371.0088 km`), breaking ties by the first entry in `zones`, and returns no match for non-finite coordinates or values outside `±90°` latitude / `±180°` longitude.
+
+## Reading localized names
+
+`names.json` lists supported BCP 47 tags in `locales`. Each of `countries`, `regions`,
+`currencies`, `symbols` and `timezone_cities` contains records with a `Locale` and
+sorted `Rows` of `Key` and `Value` pairs. Keys are country, region and currency
+codes or IANA zone IDs. Country values contain `Name` and `Alt`. When present,
+`Alt` is an object with `Short` and `Variant` fields. Other values are strings.
+
+`aliases` (language aliases), `parents` (parent locales) and `native_countries`
+(country endonyms) are flat arrays of `Key` and `Value` pairs. The localized
+tables store source rows. Readers apply locale fallback at lookup time.
+
+Try the exact locale first. Then trim whitespace, treat underscores as hyphens,
+and ignore extensions starting at a singleton subtag. Lowercase the language
+and resolve it through `aliases`. Title-case the script and uppercase the region.
+
+Try language-script-region, language-script, then language-region, skipping
+forms with missing components. After each form, try its explicit parent from
+`parents`. For `zh-Hans`, also try `zh` after that parent. For Chinese without
+a script in TW, HK or MO, try `zh-Hant` after the regional parent. Finally try
+the language's parent and the language itself. Stop at the first matching key.
+For short country names, use that row's nonempty `Alt.Short` or fall back to `Name`.
+
+For timezone cities, try the supplied zone ID, then its canonical ID from
+`timezones.json`. If neither has a translation, require a valid canonical ID
+and at least one supported locale in the fallback chain. Use the last segment
+of the canonical ID and replace underscores with spaces.
 
 ## Test cases
 
