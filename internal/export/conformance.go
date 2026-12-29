@@ -1,0 +1,214 @@
+package main
+
+import (
+	"strings"
+	"time"
+
+	"github.com/tabularium-orbis/choros"
+	"github.com/tabularium-orbis/choros/currency"
+	"github.com/tabularium-orbis/choros/holidays"
+	"github.com/tabularium-orbis/choros/subdivision"
+)
+
+// testCase records one call and its result in this module. Want is null when a
+// lookup finds nothing. Error is set instead when the call must fail.
+type testCase struct {
+	Function string `json:"function"`
+	Args     []any  `json:"args"`
+	Want     any    `json:"want"`
+	Error    string `json:"error,omitempty"`
+}
+
+const noCoverage = "no_coverage"
+
+type suite []testCase
+
+func (s *suite) add(function string, want any, args ...any) {
+	*s = append(*s, testCase{Function: function, Args: args, Want: want})
+}
+
+func (s *suite) lookup(function, want string, found bool, args ...any) {
+	if found {
+		s.add(function, want, args...)
+	} else {
+		s.add(function, nil, args...)
+	}
+}
+
+func conformance() []testCase {
+	var s suite
+	s.countries()
+	s.currencies()
+	s.subdivisions()
+	s.holidays()
+	return s
+}
+
+// codeInputs covers trimming, ASCII case and the non-ASCII letters whose
+// Unicode upper case is ASCII: "ß" must not find SS, nor "ı" find IN.
+func codeInputs(valid ...string) []string {
+	out := []string{"", " ", "ß", "ıN", "ıNR", "ſE", "Z", "ZZ", "ZZZ", "ZZ-ZZ"}
+	for _, v := range valid {
+		out = append(out, v, strings.ToLower(v), " "+v+"\t", v+"X")
+	}
+	return out
+}
+
+func (s *suite) countries() {
+	for _, in := range codeInputs("BR", "SS", "IN", "XK") {
+		c, ok := choros.ByAlpha2(choros.Alpha2(in))
+		s.lookup("country.by_alpha2", string(c.Alpha2), ok, in)
+	}
+	for _, in := range codeInputs("BRA", "IND", "XKX") {
+		c, ok := choros.ByAlpha3(choros.Alpha3(in))
+		s.lookup("country.by_alpha3", string(c.Alpha2), ok, in)
+	}
+	for _, in := range []string{"076", " 076 ", "76", "", "000", "٠٧٦"} {
+		c, ok := choros.ByNumeric(choros.Numeric(in))
+		s.lookup("country.by_numeric", string(c.Alpha2), ok, in)
+	}
+	names := []string{"", " ", "Atlantis", " bRaZiL ", "Turkiye", "TÜRKİYE", "Cote d’Ivoire", "Co\u0302te d'Ivoire", "aland islands"}
+	for _, c := range choros.All() {
+		names = append(names, c.Name)
+		if c.OfficialName != "" {
+			names = append(names, c.OfficialName)
+		}
+		names = append(names, c.Aliases...)
+	}
+	for _, in := range names {
+		c, ok := choros.ByName(in)
+		s.lookup("country.by_name", string(c.Alpha2), ok, in)
+	}
+}
+
+func (s *suite) currencies() {
+	for _, in := range codeInputs("BRL", "INR", "HUF") {
+		c, ok := currency.ByCode(currency.Code(in))
+		s.lookup("currency.by_code", string(c.Code), ok, in)
+	}
+	for _, in := range []string{"986", " 986 ", "008", "8", "", "000"} {
+		c, ok := currency.ByNumeric(in)
+		s.lookup("currency.by_numeric", string(c.Code), ok, in)
+	}
+	names := []string{"", "Galactic Credit", " brazilian REAL "}
+	for _, c := range currency.All() {
+		names = append(names, c.Name)
+	}
+	for _, in := range names {
+		c, ok := currency.ByName(in)
+		s.lookup("currency.by_name", string(c.Code), ok, in)
+	}
+}
+
+func (s *suite) subdivisions() {
+	for _, in := range codeInputs("BR-SP", "SS-EC", "IN-DL", "GB-ENG") {
+		sub, ok := subdivision.ByCode(subdivision.Code(in))
+		s.lookup("subdivision.by_code", string(sub.Code), ok, in)
+	}
+	for _, in := range [][2]string{
+		{"BR", "Sao Paulo"}, {"br", " SÃO PAULO "}, {"ES", "Cataluña"}, {"ES", "Catalunya"},
+		{"ES", "Madrid"}, {"DE", "Bayern"}, {"DE", "São Paulo"}, {"BR", ""}, {"ZZ", "Bayern"},
+	} {
+		sub, ok := subdivision.ByName(choros.Alpha2(in[0]), in[1])
+		s.lookup("subdivision.by_name", string(sub.Code), ok, in[0], in[1])
+	}
+	for _, in := range []string{"BR", "gb", "ES", "FR", "ZZ", ""} {
+		s.add("subdivision.by_country", codes(subdivision.ByCountry(choros.Alpha2(in))), in)
+		s.add("subdivision.top_level", codes(subdivision.TopLevel(choros.Alpha2(in))), in)
+	}
+	for _, in := range []string{"ES-CT", "es-ct", "GB-ENG", "BR-SP", "ZZ-ZZ", ""} {
+		s.add("subdivision.children", codes(subdivision.Children(subdivision.Code(in))), in)
+	}
+	for _, in := range [][2]string{{"US", "State"}, {"US", " state "}, {"US", "Canton"}, {"US", ""}, {"ZZ", "State"}} {
+		s.add("subdivision.by_category", codes(subdivision.ByCategory(choros.Alpha2(in[0]), in[1])), in[0], in[1])
+	}
+}
+
+// codes never returns nil, so an empty list is [] and not null in JSON.
+func codes(subs []subdivision.Subdivision) []string {
+	out := make([]string, len(subs))
+	for i, sub := range subs {
+		out[i] = string(sub.Code)
+	}
+	return out
+}
+
+func (s *suite) holidays() {
+	for _, c := range supportedCalendars() {
+		code, years := c.String(), c.Coverage()
+		s.add("holidays.coverage", years, code)
+		for _, year := range years {
+			// Counts for the whole year check every holiday and weekend.
+			s.businessDaysBetween(c, date(year, 1, 1), date(year+1, 1, 1))
+		}
+		first, last := years[0], years[len(years)-1]
+		s.businessDay(c, date(first-1, 12, 31))
+		s.businessDay(c, date(last+1, 1, 1))
+		s.businessDaysBetween(c, date(last, 12, 31), date(last+1, 1, 2))
+		s.addBusinessDays(c, date(last, 12, 31), 1)
+		s.nextHoliday(c, date(last, 12, 31))
+		s.nextHoliday(c, date(last+1, 1, 1))
+	}
+	for _, code := range []string{"BR", "IN", "US", "TW", "GB-SCT", "DE-BY", "AU-WA"} {
+		c := calendarFor(code)
+		year := c.Coverage()[0]
+		for _, h := range c.Holidays(year) {
+			s.add("holidays.is_holiday", c.IsHoliday(h.Date), code, day(h.Date))
+			s.businessDay(c, h.Date)
+			s.nextHoliday(c, h.Date)
+		}
+		mid := date(year, 6, 15)
+		for _, n := range []int{-100, -5, -1, 0, 1, 5, 100} {
+			s.addBusinessDays(c, mid, n)
+		}
+		s.businessDaysBetween(c, mid, mid)
+		s.businessDaysBetween(c, date(year, 12, 1), mid)
+	}
+	for _, code := range []string{"", "ZZ", "AQ", "ZZ-ZZ"} {
+		c := calendarFor(code)
+		s.add("holidays.coverage", []int{}, code)
+		_, err := c.IsBusinessDay(date(2026, 1, 1))
+		s.covered("holidays.is_business_day", nil, err, code, "2026-01-01")
+	}
+}
+
+func (s *suite) businessDay(c holidays.Calendar, t time.Time) {
+	got, err := c.IsBusinessDay(t)
+	s.covered("holidays.is_business_day", got, err, c.String(), day(t))
+}
+
+func (s *suite) addBusinessDays(c holidays.Calendar, t time.Time, n int) {
+	got, err := c.AddBusinessDays(t, n)
+	s.covered("holidays.add_business_days", day(got), err, c.String(), day(t), n)
+}
+
+func (s *suite) businessDaysBetween(c holidays.Calendar, start, end time.Time) {
+	got, err := c.BusinessDaysBetween(start, end)
+	s.covered("holidays.business_days_between", got, err, c.String(), day(start), day(end))
+}
+
+// covered records a missing year as an error, never as an empty result.
+func (s *suite) covered(function string, want any, err error, args ...any) {
+	if err != nil {
+		*s = append(*s, testCase{Function: function, Args: args, Error: noCoverage})
+		return
+	}
+	s.add(function, want, args...)
+}
+
+// nextHoliday records false as missing coverage, the only reason that
+// Calendar.NextHoliday finds nothing.
+func (s *suite) nextHoliday(c holidays.Calendar, t time.Time) {
+	h, ok := c.NextHoliday(t)
+	var err error
+	if !ok {
+		err = holidays.ErrNoCoverage
+	}
+	s.covered("holidays.next_holiday", day(h.Date), err, c.String(), day(t))
+}
+
+func date(year int, month time.Month, d int) time.Time {
+	return time.Date(year, month, d, 0, 0, 0, 0, time.UTC)
+}
+
+func day(t time.Time) string { return t.Format(time.DateOnly) }

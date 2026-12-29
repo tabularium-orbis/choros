@@ -3,7 +3,7 @@
 `internal/export` writes the final catalogs as JSON for libraries in other
 languages. It produces two files:
 
-- `choros-data-<tag>.tar.gz`: the catalogs and license texts.
+- `choros-data-<tag>.tar.gz`: the catalogs, test cases and license texts.
 - `choros-data-<tag>.tar.gz.sha256`: its checksum, in `sha256sum -c` format.
 
 ## Contents
@@ -15,6 +15,7 @@ languages. It produces two files:
 | `currencies.json` | `currency.All()` |
 | `subdivisions.json` | `subdivision.All()` |
 | `holidays.json` | Every supported national and subdivision calendar |
+| `conformance.json` | Calls and their expected results |
 | `LICENSE`, `NOTICE`, `LICENSES/`, `docs/data-licenses.md` | Terms and required attributions. Keep them with the data. |
 
 Files are UTF-8 with everything under a `choros-data-<tag>/` directory. An absent field has no value: a country without `numeric`, for example, has no ISO numeric code.
@@ -37,6 +38,19 @@ Files are UTF-8 with everything under a `choros-data-<tag>/` directory. An absen
 - `weekend` lists the country's CLDR weekend days.
 - `date` is a civil date without a time zone.
 - `status` separates `confirmed` dates from `calculated` and `provisional` ones.
+
+## Test cases
+
+Each entry in `conformance.json` has a `function`, its `args`, and either `want` or `error`:
+
+```json
+{"function": "country.by_alpha2", "args": ["br"], "want": "BR"}
+{"function": "holidays.is_business_day", "args": ["ZZ", "2026-01-01"], "want": null, "error": "no_coverage"}
+```
+
+- `want` holds codes instead of full records. `null` without `error` means that nothing was found.
+- `no_coverage` means that the call needs a calendar or year without data. The range for `business_days_between` includes the start and excludes the end.
+- `holidays.next_holiday` has `no_coverage` where Go's `NextHoliday` returns `false`: it reached a year without data.
 
 ## Building it locally
 

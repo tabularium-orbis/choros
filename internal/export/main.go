@@ -103,6 +103,7 @@ func build(root, version string) ([]file, error) {
 		{"currencies.json", currencies()},
 		{"subdivisions.json", subdivisions()},
 		{"holidays.json", calendars()},
+		{"conformance.json", conformance()},
 	} {
 		data, err := encode(f.value)
 		if err != nil {
