@@ -23,7 +23,7 @@ class CrossBenchTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             crossbench.select_cases("unknown")
 
-    def test_encode_base_conformance_skips_holidays_and_encodes_scalars_and_lists(self) -> None:
+    def test_encode_base_conformance_skips_other_suites_and_encodes_scalars_and_lists(self) -> None:
         sample = [
             {"function": "country.by_alpha2", "args": ["br"], "want": "BR"},
             {"function": "country.by_alpha2", "args": ["ZZ"], "want": None},
@@ -31,6 +31,7 @@ class CrossBenchTests(unittest.TestCase):
             {"function": "subdivision.by_country", "args": ["BR"], "want": ["BR-AC", "BR-AL"]},
             {"function": "holidays.is_business_day", "args": ["BR", "2026-01-01"], "want": False},
             {"function": "timezone.by_id", "args": ["America/Sao_Paulo"], "want": "America/Sao_Paulo"},
+            {"function": "names.country", "args": ["BR", "pt-BR"], "want": "Brasil"},
         ]
         rows = crossbench.encode_base_conformance(sample)
         self.assertEqual(
