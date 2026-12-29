@@ -1,10 +1,11 @@
 # Data export
 
-`internal/export` writes the final catalogs as JSON for libraries in other
-languages. It produces two files:
+Releases after `v1.20261228.1` attach two files for libraries in other languages:
 
-- `choros-data-<tag>.tar.gz`: the catalogs, test cases and license texts.
+- `choros-data-<tag>.tar.gz`: the final catalogs as JSON, test cases and license texts.
 - `choros-data-<tag>.tar.gz.sha256`: its checksum, in `sha256sum -c` format.
+
+Pin a release and its checksum. Published files are never replaced.
 
 ## Contents
 
@@ -60,4 +61,4 @@ Run this from the repository root:
 go run ./internal/export -version v1.20261228.1 -out dist
 ```
 
-The version is only a label for the current checkout.
+The version is only a label for the current checkout. The [release workflow](../.github/workflows/release-data.yml) runs the same command on the release tag.
