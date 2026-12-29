@@ -5,6 +5,8 @@ This project uses CalVer tags (`v1.YYYYMMDD.N`).
 
 ## [Unreleased]
 
+## [v1.20261229.1] - 2026-12-29
+
 ### Added
 - `timezones.json` and 10 `timezone.*` conformance test functions in `choros-data-<tag>.tar.gz`, exporting all 312 canonical IANA zones (`zone1970.tab`), 237 legacy aliases (`backward`), and 141 CLDR Windows timezone mappings (`windowsZones.json`). The Go API is unchanged.
 
