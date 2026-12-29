@@ -41,6 +41,8 @@ class CrossBenchTests(unittest.TestCase):
             {"function": "timezone.by_id", "args": ["America/Sao_Paulo"], "want": "America/Sao_Paulo"},
             {"function": "names.country", "args": ["BR", "pt-BR"], "want": "Brasil"},
             {"function": "search.countries", "args": ["Brazli"], "want": ["BR"]},
+            {"function": "group.by_code", "args": ["EU"], "want": "EU"},
+            {"function": "locale.by_language", "args": ["por"], "want": "pt"},
         ]
         rows = crossbench.encode_base_conformance(sample)
         self.assertEqual(

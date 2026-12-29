@@ -2,6 +2,7 @@ package main
 
 import (
 	"cmp"
+	"maps"
 	"math"
 	"reflect"
 	"slices"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/tabularium-orbis/choros"
 	"github.com/tabularium-orbis/choros/currency"
+	"github.com/tabularium-orbis/choros/group"
 	"github.com/tabularium-orbis/choros/holidays"
 	"github.com/tabularium-orbis/choros/internal/namedata"
 	"github.com/tabularium-orbis/choros/internal/textfold"
@@ -199,6 +201,22 @@ func TestKnownCases(t *testing.T) {
 		{Function: "search.currencies", Args: []any{"euor"}, Want: []any{"EUR"}},
 		{Function: "search.timezones", Args: []any{"Asia/Calcutta"}, Want: []any{"Asia/Kolkata"}},
 		{Function: "search.timezones", Args: []any{"tokoy"}, Want: []any{"Asia/Tokyo"}},
+		{Function: "group.by_code", Args: []any{"eu"}, Want: "EU"},
+		{Function: "group.is_member", Args: []any{"BR", "MERCOSUR"}, Want: true},
+		{Function: "locale.by_language", Args: []any{"por"}, Want: "pt"},
+		{Function: "locale.by_script", Args: []any{" CYRL "}, Want: "Cyrl"},
+		{Function: "locale.parse_bcp47", Args: []any{"PT_br"}, Want: "pt-BR"},
+		{Function: "locale.parse_bcp47", Args: []any{"zz-BR"}, Error: invalidTag},
+		{Function: "locale.maximize", Args: []any{"pt"}, Want: "pt-Latn-BR"},
+		{Function: "locale.minimize", Args: []any{"zh-Hant-TW"}, Want: "zh-TW"},
+		{Function: "locale.script_direction", Args: []any{"ar-Latn"}, Want: "LTR"},
+		{Function: "names.group", Args: []any{"EU", "pt-BR"}, Want: "União Europeia"},
+		{Function: "names.language", Args: []any{"por", "en"}, Want: "Portuguese"},
+		{Function: "names.script", Args: []any{"cyrl", "pt-BR"}, Want: "cirílico"},
+		{Function: "names.native_language", Args: []any{"ja"}, Want: "日本語"},
+		{Function: "search.languages", Args: []any{"por"}, Want: []any{"pt"}},
+		{Function: "search.scripts", Args: []any{"cirilico"}, Want: []any{"Cyrl", "Cyrs"}},
+		{Function: "search.groups", Args: []any{"Schengn"}, Want: []any{"SCHENGEN"}},
 	} {
 		if !slices.ContainsFunc(cases, func(c testCase) bool { return reflect.DeepEqual(c, want) }) {
 			t.Errorf("no exported case matches %+v", want)
@@ -211,7 +229,7 @@ func TestKnownCases(t *testing.T) {
 		}
 		seen[c.Function] = true
 	}
-	if len(seen) != 39 {
+	if len(seen) != 62 {
 		t.Errorf("%d functions covered: %v", len(seen), seen)
 	}
 }
@@ -366,15 +384,42 @@ func TestSearchCasesFollowFromExport(t *testing.T) {
 				Value string
 			}
 		} `json:"timezone_cities"`
+		Groups []struct {
+			Locale string
+			Rows   []struct {
+				Key   string
+				Value string
+			}
+		} `json:"groups"`
+		Languages []struct {
+			Locale string
+			Rows   []struct {
+				Key   string
+				Value string
+			}
+		} `json:"languages"`
+		Scripts []struct {
+			Locale string
+			Rows   []struct {
+				Key   string
+				Value string
+			}
+		} `json:"scripts"`
 		NativeCountries []struct {
 			Key   string
 			Value string
 		} `json:"native_countries"`
+		NativeLanguages []struct {
+			Key   string
+			Value string
+		} `json:"native_languages"`
 	}
 
 	countriesList := decode[[]choros.Country](t, members["countries.json"])
 	currenciesList := decode[[]currency.Currency](t, members["currencies.json"])
 	tzCat := decode[timezoneCatalog](t, members["timezones.json"])
+	groupsList := decode[[]group.Group](t, members["groups.json"])
+	locCat := decode[localeCatalog](t, members["locales.json"])
 	namesCat := decode[exportedNames](t, members["names.json"])
 
 	oneEdit := func(a, b string) bool {
@@ -768,6 +813,163 @@ func TestSearchCasesFollowFromExport(t *testing.T) {
 		return out
 	}
 
+	// Build language, script, and group search indexes strictly from locales.json, groups.json, and names.json.
+	langByCode := map[string]string{}
+	langLabels := map[string]map[string]struct{}{}
+	for _, l := range locCat.Languages {
+		code := string(l.Code)
+		langByCode[code] = code
+		lbls := map[string]struct{}{}
+		addWord(lbls, l.Name)
+		langLabels[code] = lbls
+	}
+	maps.Copy(langByCode, locCat.LanguageAliases)
+	for _, row := range namesCat.NativeLanguages {
+		if lbls, ok := langLabels[row.Key]; ok {
+			addWord(lbls, row.Value)
+		}
+	}
+	for _, loc := range namesCat.Languages {
+		for _, row := range loc.Rows {
+			if lbls, ok := langLabels[row.Key]; ok {
+				addWord(lbls, row.Value)
+			}
+		}
+	}
+	searchLanguages := func(query string) []any {
+		raw := strings.TrimSpace(query)
+		if raw == "" {
+			return []any{}
+		}
+		if len(raw) == 2 || len(raw) == 3 {
+			if code, ok := langByCode[textfold.LowerASCII(raw)]; ok {
+				return []any{code}
+			}
+		}
+		q := textfold.Words(raw)
+		if q == "" {
+			return []any{}
+		}
+		type hit struct {
+			code string
+			rank int
+		}
+		var hits []hit
+		for code, lbls := range langLabels {
+			if r := bestRank(q, lbls); r < 5 {
+				hits = append(hits, hit{code, r})
+			}
+		}
+		slices.SortFunc(hits, func(a, b hit) int {
+			return cmp.Or(cmp.Compare(a.rank, b.rank), cmp.Compare(len(a.code), len(b.code)), cmp.Compare(a.code, b.code))
+		})
+		out := make([]any, len(hits))
+		for i, h := range hits {
+			out[i] = h.code
+		}
+		return out
+	}
+
+	scriptByCode := map[string]string{}
+	scriptLabels := map[string]map[string]struct{}{}
+	for _, sc := range locCat.Scripts {
+		code := string(sc.Code)
+		scriptByCode[code] = code
+		lbls := map[string]struct{}{}
+		addWord(lbls, sc.Name)
+		scriptLabels[code] = lbls
+	}
+	for _, loc := range namesCat.Scripts {
+		for _, row := range loc.Rows {
+			if lbls, ok := scriptLabels[row.Key]; ok {
+				addWord(lbls, row.Value)
+			}
+		}
+	}
+	searchScripts := func(query string) []any {
+		raw := strings.TrimSpace(query)
+		if raw == "" {
+			return []any{}
+		}
+		if len(raw) == 4 {
+			if code, ok := scriptByCode[textfold.TitleCaseASCII(raw)]; ok {
+				return []any{code}
+			}
+		}
+		q := textfold.Words(raw)
+		if q == "" {
+			return []any{}
+		}
+		type hit struct {
+			code string
+			rank int
+		}
+		var hits []hit
+		for code, lbls := range scriptLabels {
+			if r := bestRank(q, lbls); r < 5 {
+				hits = append(hits, hit{code, r})
+			}
+		}
+		slices.SortFunc(hits, func(a, b hit) int {
+			return cmp.Or(cmp.Compare(a.rank, b.rank), cmp.Compare(a.code, b.code))
+		})
+		out := make([]any, len(hits))
+		for i, h := range hits {
+			out[i] = h.code
+		}
+		return out
+	}
+
+	groupByCode := map[string]string{}
+	groupLabels := map[string]map[string]struct{}{}
+	for _, g := range groupsList {
+		code := string(g.Code)
+		groupByCode[code] = code
+		lbls := map[string]struct{}{}
+		addWord(lbls, code)
+		addWord(lbls, g.Name)
+		addWord(lbls, string(g.Category))
+		groupLabels[code] = lbls
+	}
+	for _, loc := range namesCat.Groups {
+		for _, row := range loc.Rows {
+			if lbls, ok := groupLabels[row.Key]; ok {
+				addWord(lbls, row.Value)
+			}
+		}
+	}
+	searchGroups := func(query string) []any {
+		raw := strings.TrimSpace(query)
+		if raw == "" {
+			return []any{}
+		}
+		if code, ok := groupByCode[textfold.Code(raw)]; ok {
+			return []any{code}
+		}
+		q := textfold.Words(raw)
+		if q == "" {
+			return []any{}
+		}
+		type hit struct {
+			code string
+			rank int
+		}
+		var hits []hit
+		for code, lbls := range groupLabels {
+			if r := bestRank(q, lbls); r < 5 {
+				hits = append(hits, hit{code, r})
+			}
+		}
+		slices.SortFunc(hits, func(a, b hit) int {
+			return cmp.Or(cmp.Compare(a.rank, b.rank), cmp.Compare(a.code, b.code))
+		})
+		out := make([]any, len(hits))
+		for i, h := range hits {
+			out[i] = h.code
+		}
+		return out
+	}
+
 	checked := 0
 	for _, c := range decode[[]testCase](t, members["conformance.json"]) {
 		if !strings.HasPrefix(c.Function, "search.") {
@@ -782,6 +984,12 @@ func TestSearchCasesFollowFromExport(t *testing.T) {
 			got = searchCurrencies(c.Args[0].(string))
 		case "search.timezones":
 			got = searchTimezones(c.Args[0].(string))
+		case "search.languages":
+			got = searchLanguages(c.Args[0].(string))
+		case "search.scripts":
+			got = searchScripts(c.Args[0].(string))
+		case "search.groups":
+			got = searchGroups(c.Args[0].(string))
 		default:
 			t.Fatalf("unhandled search function %s", c.Function)
 		}
@@ -789,7 +997,7 @@ func TestSearchCasesFollowFromExport(t *testing.T) {
 			t.Errorf("%s(%q) = %#v, want %#v", c.Function, c.Args[0], got, c.Want)
 		}
 	}
-	if checked < 100 {
+	if checked < 180 {
 		t.Errorf("only %d search cases checked", checked)
 	}
 }

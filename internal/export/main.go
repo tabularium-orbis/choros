@@ -95,6 +95,10 @@ func run(root, version, out string) (string, error) {
 
 // build returns every archive member, with manifest.json first.
 func build(root, version string) ([]file, error) {
+	locCat, err := locales(root)
+	if err != nil {
+		return nil, fmt.Errorf("export: locales.json: %w", err)
+	}
 	var files []file
 	for _, f := range []struct {
 		name  string
@@ -105,16 +109,22 @@ func build(root, version string) ([]file, error) {
 		{"subdivisions.json", subdivisions()},
 		{"holidays.json", calendars()},
 		{"timezones.json", timezones()},
+		{"groups.json", groups()},
+		{"locales.json", locCat},
 		{"names.json", map[string]any{
 			"locales":          namedata.SupportedLocales,
 			"aliases":          namedata.LocaleAliases,
 			"parents":          namedata.ParentLocales,
 			"countries":        namedata.CountriesByLocale,
 			"regions":          namedata.RegionsByLocale,
+			"groups":           namedata.GroupsByLocale,
 			"currencies":       namedata.CurrenciesByLocale,
 			"symbols":          namedata.CurrencySymbolsByLocale,
+			"languages":        namedata.LanguagesByLocale,
+			"scripts":          namedata.ScriptsByLocale,
 			"timezone_cities":  namedata.TimezoneCitiesByLocale,
 			"native_countries": namedata.NativeCountries,
+			"native_languages": namedata.NativeLanguages,
 		}},
 		{"conformance.json", conformance()},
 	} {

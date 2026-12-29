@@ -6,7 +6,9 @@ import (
 
 	"github.com/tabularium-orbis/choros"
 	"github.com/tabularium-orbis/choros/currency"
+	"github.com/tabularium-orbis/choros/group"
 	"github.com/tabularium-orbis/choros/holidays"
+	"github.com/tabularium-orbis/choros/locale"
 	"github.com/tabularium-orbis/choros/names"
 	"github.com/tabularium-orbis/choros/search"
 	"github.com/tabularium-orbis/choros/subdivision"
@@ -22,7 +24,10 @@ type testCase struct {
 	Error    string `json:"error,omitempty"`
 }
 
-const noCoverage = "no_coverage"
+const (
+	noCoverage = "no_coverage"
+	invalidTag = "invalid_tag"
+)
 
 type suite []testCase
 
@@ -45,6 +50,8 @@ func conformance() []testCase {
 	s.subdivisions()
 	s.holidays()
 	s.timezones()
+	s.groups()
+	s.locales()
 	s.localizedNames()
 	s.search()
 	return s
@@ -346,6 +353,149 @@ func (s *suite) localizedNames() {
 		name, ok := names.NativeCountry(code)
 		s.lookup("names.native_country", name, ok, string(code))
 	}
+	for _, loc := range []string{"en", "pt-BR", "de", "ja", "es-CO", "zz"} {
+		for _, gcode := range []group.Code{"EU", "eu", "EZ", "UN", "MERCOSUR", "NATO", "G7", "ZZ"} {
+			name, ok := names.Group(gcode, loc)
+			s.lookup("names.group", name, ok, string(gcode), loc)
+		}
+		for _, lcode := range []locale.LanguageCode{"pt", "por", "de", "ger", "zh", "zz"} {
+			name, ok := names.Language(lcode, loc)
+			s.lookup("names.language", name, ok, string(lcode), loc)
+		}
+		for _, scode := range []locale.ScriptCode{"Latn", "cyrl", "Hant", "Arab", "Zzzz"} {
+			name, ok := names.Script(scode, loc)
+			s.lookup("names.script", name, ok, string(scode), loc)
+		}
+	}
+	for _, lcode := range []locale.LanguageCode{"de", "el", "ja", "por", "ger", "zz"} {
+		name, ok := names.NativeLanguage(lcode)
+		s.lookup("names.native_language", name, ok, string(lcode))
+	}
+}
+
+func (s *suite) groups() {
+	for _, in := range codeInputs("EU", "MERCOSUR", "NATO", "SCHENGEN") {
+		g, ok := group.ByCode(group.Code(in))
+		s.lookup("group.by_code", string(g.Code), ok, in)
+	}
+	for _, in := range []string{"EU", "eu", " MERCOSUR ", "ZZ", ""} {
+		members := group.Members(group.Code(in))
+		out := make([]string, len(members))
+		for i, cc := range members {
+			out[i] = string(cc)
+		}
+		s.add("group.members", out, in)
+	}
+	for _, pair := range [][2]string{
+		{"DE", "EU"}, {"de", "eu"}, {"BR", "MERCOSUR"}, {"BR", "EU"},
+		{"GB", "EU"}, {"GB", "NATO"}, {"ZZ", "EU"}, {"DE", "ZZ"}, {"", "EU"}, {"ß", "EU"},
+	} {
+		s.add("group.is_member", group.IsMember(choros.Alpha2(pair[0]), group.Code(pair[1])), pair[0], pair[1])
+	}
+	for _, in := range []string{"DE", "br", " US ", "JP", "AQ", "ZZ", "", "ß"} {
+		groups := group.ByCountry(choros.Alpha2(in))
+		out := make([]string, len(groups))
+		for i, g := range groups {
+			out[i] = string(g.Code)
+		}
+		s.add("group.by_country", out, in)
+	}
+	for _, in := range []string{"economic", "REGIONAL", " military ", "customs", "political", "unknown", ""} {
+		groups := group.ByCategory(group.Category(in))
+		out := make([]string, len(groups))
+		for i, g := range groups {
+			out[i] = string(g.Code)
+		}
+		s.add("group.by_category", out, in)
+	}
+}
+
+func (s *suite) locales() {
+	for _, in := range []string{
+		"", " ", "pt", "PT", " pt ", "por", "POR", "de", "deu", "ger",
+		"fr", "fra", "fre", "zh", "zho", "chi", "he", "heb", "yue", "zz", "zzz", "ß", "ıN",
+	} {
+		l, ok := locale.ByLanguage(locale.LanguageCode(in))
+		s.lookup("locale.by_language", string(l.Code), ok, in)
+		sc, ok := locale.LikelyScript(locale.LanguageCode(in))
+		s.lookup("locale.likely_script", string(sc.Code), ok, in)
+	}
+	for _, in := range []string{"", " ", "Latn", "latn", " CYRL ", "Arab", "Hant", "Deva", "Xyzq", "ßabc"} {
+		sc, ok := locale.ByScript(locale.ScriptCode(in))
+		s.lookup("locale.by_script", string(sc.Code), ok, in)
+	}
+	for _, in := range []string{"BR", "ch", " CA ", "IN", "US", "AQ", "ZZ", "", "ß"} {
+		langs := locale.ByCountry(choros.Alpha2(in))
+		out := make([]string, len(langs))
+		for i, l := range langs {
+			out[i] = string(l.Code)
+		}
+		s.add("locale.by_country", out, in)
+
+		spoken := locale.SpokenIn(choros.Alpha2(in))
+		sOut := make([]string, len(spoken))
+		for i, cl := range spoken {
+			sOut[i] = string(cl.Language)
+		}
+		s.add("locale.spoken_in", sOut, in)
+
+		official := locale.OfficialIn(choros.Alpha2(in))
+		oOut := make([]string, len(official))
+		for i, l := range official {
+			oOut[i] = string(l.Code)
+		}
+		s.add("locale.official_in", oOut, in)
+	}
+
+	bcpInputs := []string{
+		"pt", "PT_br", " pt-latn-br ", "es-419", "zh-Hant-TW", "de-CH-1996",
+		"ca-ES-valencia", "sr-Cyrl-RS", "por-BR", "ar-Latn", "en-Arab",
+		"", " ", "zz-BR", "pt-Zzzz", "pt-ZZ", "pt-999", "pt--BR",
+		"pt-BR-u-nu-latn", "x-private", "de-1996-1996", "pt-123",
+	}
+	for _, in := range bcpInputs {
+		tag, err := locale.ParseBCP47(in)
+		if err != nil {
+			*s = append(*s, testCase{Function: "locale.parse_bcp47", Args: []any{in}, Error: invalidTag})
+			continue
+		}
+		s.add("locale.parse_bcp47", tag.String(), in)
+		s.add("locale.maximize", tag.Maximize().String(), in)
+		s.add("locale.minimize", tag.Minimize().String(), in)
+		s.add("locale.script_direction", string(tag.ScriptDirection()), in)
+	}
+
+	acceptCases := []struct {
+		header    string
+		supported []string
+	}{
+		{"pt-BR,pt;q=0.9,en-US;q=0.8", []string{"en-US", "pt-BR", "es"}},
+		{"pt-PT,pt;q=0.8,en;q=0.5", []string{"en", "pt-BR"}},
+		{"zh-TW,en;q=0.5", []string{"zh-Hans-CN", "zh-Hant-TW", "en"}},
+		{"zh-CN", []string{"zh-Hant-TW", "en"}},
+		{"es-CO,en;q=0.5", []string{"en", "es-ES"}},
+		{"por-BR", []string{"en", "pt-BR"}},
+		{"fr-CA;q=0.9,en-GB;q=0.8", []string{"en-US", "de"}},
+		{"en;q=0,fr;q=0.5,*;q=0.1", []string{"en-US", "de", "fr"}},
+		{"en-US;q=0.9,en;q=0,*;q=0.5", []string{"en-US", "en-GB", "de"}},
+		{"*;q=0.5", []string{"ja", "en"}},
+		{"*,en;q=0", []string{"en", "ja"}},
+		{"invalid-tag,pt;q=1.5,de;q=0.7", []string{"en", "de"}},
+		{"", []string{"en"}},
+		{"pt-BR", []string{}},
+	}
+	for _, tc := range acceptCases {
+		supTags := make([]locale.Tag, len(tc.supported))
+		for i, raw := range tc.supported {
+			t, err := locale.ParseBCP47(raw)
+			if err != nil {
+				panic(err)
+			}
+			supTags[i] = t
+		}
+		matched, ok := locale.MatchAcceptLanguage(tc.header, supTags)
+		s.lookup("locale.match_accept_language", matched.String(), ok, tc.header, tc.supported)
+	}
 }
 
 func (s *suite) search() {
@@ -414,5 +564,51 @@ func (s *suite) search() {
 			out[i] = string(z.ID)
 		}
 		s.add("search.timezones", out, q)
+	}
+
+	languageQueries := []string{
+		"", "  ", "!?", "zzzzzzzzzz",
+		"pt", "PT", "por", "ger", "fre", "zh", "yue", "ß",
+		"Portugues", "portuguese", "Deutsch", "日本語",
+		"alemao", "Inggeris", "ஆங்கிலம்", "Portuguse",
+		"arabic", "chinese", "span", "eng",
+	}
+	for _, q := range languageQueries {
+		matches := search.Languages(q)
+		out := make([]string, len(matches))
+		for i, l := range matches {
+			out[i] = string(l.Code)
+		}
+		s.add("search.languages", out, q)
+	}
+
+	scriptQueries := []string{
+		"", "  ", "!?", "zzzzzzzzzz",
+		"Latn", "latn", "Cyrl", "Hant", "Arab", "ßabc",
+		"Cyrillic", "cirilico", "Arabic", "Latin", "Devanagari", "cirilco", "han",
+	}
+	for _, q := range scriptQueries {
+		matches := search.Scripts(q)
+		out := make([]string, len(matches))
+		for i, sc := range matches {
+			out[i] = string(sc.Code)
+		}
+		s.add("search.scripts", out, q)
+	}
+
+	groupQueries := []string{
+		"", "  ", "!?", "zzzzzzzzzz",
+		"EU", "eu", "mercosur", "NATO", "G7",
+		"Uniao Europeia", "Eurozone", "Schengn",
+		"Uniao Africana", "Nordischer Rat", "北大西洋条約機構",
+		"economic", "regional", "union",
+	}
+	for _, q := range groupQueries {
+		matches := search.Groups(q)
+		out := make([]string, len(matches))
+		for i, g := range matches {
+			out[i] = string(g.Code)
+		}
+		s.add("search.groups", out, q)
 	}
 }

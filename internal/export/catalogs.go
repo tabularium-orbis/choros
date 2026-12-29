@@ -1,13 +1,19 @@
 package main
 
 import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/tabularium-orbis/choros"
 	"github.com/tabularium-orbis/choros/currency"
+	"github.com/tabularium-orbis/choros/group"
 	"github.com/tabularium-orbis/choros/holidays"
+	"github.com/tabularium-orbis/choros/locale"
 	"github.com/tabularium-orbis/choros/preferences"
 	"github.com/tabularium-orbis/choros/subdivision"
 	"github.com/tabularium-orbis/choros/timezone"
@@ -195,4 +201,93 @@ func timezones() timezoneCatalog {
 		})
 	}
 	return timezoneCatalog{Zones: zones, Windows: windows}
+}
+
+func groups() []group.Group { return group.All() }
+
+type localeCatalog struct {
+	Languages       []locale.Language                          `json:"languages"`
+	Scripts         []locale.Script                            `json:"scripts"`
+	LanguageAliases map[string]string                          `json:"language_aliases"`
+	LikelySubtags   map[string]string                          `json:"likely_subtags"`
+	SpokenByCountry map[choros.Alpha2][]locale.CountryLanguage `json:"spoken_by_country"`
+	Regions         []choros.RegionCode                        `json:"regions"`
+}
+
+func locales(root string) (localeCatalog, error) {
+	langs := locale.AllLanguages()
+	aliases := make(map[string]string)
+	for _, l := range langs {
+		if l.Alpha2 != "" && l.Alpha3 != "" {
+			aliases[l.Alpha3] = l.Alpha2
+		}
+	}
+	rawISO2, err := os.ReadFile(filepath.Join(root, "internal", "gen", "data", "iso_639-2.json"))
+	if err != nil {
+		return localeCatalog{}, err
+	}
+	var iso2 struct {
+		Items []struct {
+			Alpha2        string `json:"alpha_2"`
+			Alpha3        string `json:"alpha_3"`
+			Bibliographic string `json:"bibliographic"`
+		} `json:"639-2"`
+	}
+	if err := json.Unmarshal(rawISO2, &iso2); err != nil {
+		return localeCatalog{}, fmt.Errorf("iso_639-2.json: %w", err)
+	}
+	for _, item := range iso2.Items {
+		code := item.Alpha3
+		if item.Alpha2 != "" {
+			code = item.Alpha2
+			aliases[item.Alpha3] = item.Alpha2
+		}
+		if len(code) != 2 && len(code) != 3 {
+			continue
+		}
+		if item.Bibliographic != "" && item.Bibliographic != code {
+			aliases[item.Bibliographic] = code
+		}
+	}
+
+	rawLikely, err := os.ReadFile(filepath.Join(root, "internal", "gen", "data", "cldr_likely_subtags.json"))
+	if err != nil {
+		return localeCatalog{}, err
+	}
+	var likelyFile struct {
+		Supplemental struct {
+			LikelySubtags map[string]string `json:"likelySubtags"`
+		} `json:"supplemental"`
+	}
+	if err := json.Unmarshal(rawLikely, &likelyFile); err != nil {
+		return localeCatalog{}, fmt.Errorf("cldr_likely_subtags.json: %w", err)
+	}
+	likely := make(map[string]string, len(likelyFile.Supplemental.LikelySubtags))
+	for k, v := range likelyFile.Supplemental.LikelySubtags {
+		likely[strings.ReplaceAll(k, "_", "-")] = strings.ReplaceAll(v, "_", "-")
+	}
+
+	spoken := make(map[choros.Alpha2][]locale.CountryLanguage)
+	for _, c := range choros.All() {
+		if entries := locale.SpokenIn(c.Alpha2); len(entries) > 0 {
+			spoken[c.Alpha2] = entries
+		}
+	}
+
+	var regions []choros.RegionCode
+	for i := range 1000 {
+		code := choros.RegionCode(fmt.Sprintf("%03d", i))
+		if code.IsValid() {
+			regions = append(regions, code)
+		}
+	}
+
+	return localeCatalog{
+		Languages:       langs,
+		Scripts:         locale.AllScripts(),
+		LanguageAliases: aliases,
+		LikelySubtags:   likely,
+		SpokenByCountry: spoken,
+		Regions:         regions,
+	}, nil
 }

@@ -5,58 +5,84 @@ import (
 	"bytes"
 	"compress/gzip"
 	"encoding/json"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/tabularium-orbis/choros"
 	"github.com/tabularium-orbis/choros/currency"
+	"github.com/tabularium-orbis/choros/group"
 	"github.com/tabularium-orbis/choros/holidays"
+	"github.com/tabularium-orbis/choros/locale"
 	"github.com/tabularium-orbis/choros/subdivision"
 	"github.com/tabularium-orbis/choros/timezone"
 )
 
 const testVersion = "v1.20261228.1"
 
-// exported writes a real archive and returns its members by name.
+var (
+	exportedOnce    sync.Once
+	exportedMembers map[string][]byte
+	exportedErr     error
+)
+
+// exported builds a real archive once per test binary and returns its members by name.
 func exported(t *testing.T) map[string][]byte {
 	t.Helper()
-	path, err := run("../..", testVersion, t.TempDir())
+	exportedOnce.Do(func() {
+		dir, err := os.MkdirTemp("", "choros-export-test-*")
+		if err != nil {
+			exportedErr = err
+			return
+		}
+		defer os.RemoveAll(dir)
+		exportedMembers, exportedErr = exportMembers(dir)
+	})
+	if exportedErr != nil {
+		t.Fatal(exportedErr)
+	}
+	return exportedMembers
+}
+
+func exportMembers(dir string) (map[string][]byte, error) {
+	path, err := run("../..", testVersion, dir)
 	if err != nil {
-		t.Fatal(err)
+		return nil, err
 	}
 	archive, err := os.ReadFile(path)
 	if err != nil {
-		t.Fatal(err)
+		return nil, err
 	}
 	sum, err := os.ReadFile(path + ".sha256")
 	if err != nil {
-		t.Fatal(err)
+		return nil, err
 	}
 	if want := digest(archive) + "  choros-data-" + testVersion + ".tar.gz\n"; string(sum) != want {
-		t.Errorf("checksum file = %q, want %q", sum, want)
+		return nil, fmt.Errorf("checksum file = %q, want %q", sum, want)
 	}
 	gz, err := gzip.NewReader(bytes.NewReader(archive))
 	if err != nil {
-		t.Fatal(err)
+		return nil, err
 	}
 	members := map[string][]byte{}
 	for tr := tar.NewReader(gz); ; {
 		h, err := tr.Next()
 		if err == io.EOF {
-			return members
+			return members, nil
 		}
 		if err != nil {
-			t.Fatal(err)
+			return nil, err
 		}
 		data, err := io.ReadAll(tr)
 		if err != nil {
-			t.Fatal(err)
+			return nil, err
 		}
 		members[strings.TrimPrefix(h.Name, "choros-data-"+testVersion+"/")] = data
 	}
@@ -91,7 +117,15 @@ func TestManifest(t *testing.T) {
 }
 
 func TestArchiveIsReproducible(t *testing.T) {
-	if !reflect.DeepEqual(exported(t), exported(t)) {
+	a, err := exportMembers(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := exportMembers(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(a, b) {
 		t.Error("two exports differ")
 	}
 }
@@ -250,13 +284,13 @@ func TestNamesCatalog(t *testing.T) {
 		Rows   []pair
 	}
 	cat := decode[map[string]json.RawMessage](t, exported(t)["names.json"])
-	for _, key := range []string{"aliases", "parents", "native_countries"} {
+	for _, key := range []string{"aliases", "parents", "native_countries", "native_languages"} {
 		rows := decode[[]pair](t, cat[key])
 		if len(rows) == 0 || rows[0].Key == "" || len(rows[0].Value) == 0 {
 			t.Errorf("empty %s", key)
 		}
 	}
-	for _, key := range []string{"countries", "regions", "currencies", "symbols", "timezone_cities"} {
+	for _, key := range []string{"countries", "regions", "groups", "currencies", "symbols", "languages", "scripts", "timezone_cities"} {
 		tables := decode[[]localized](t, cat[key])
 		if len(tables) == 0 {
 			t.Fatalf("empty %s", key)
@@ -278,6 +312,67 @@ func TestNamesCatalog(t *testing.T) {
 					t.Fatalf("empty %s %s %s", key, table.Locale, row.Key)
 				}
 			}
+		}
+	}
+}
+
+func TestGroupsRoundTrip(t *testing.T) {
+	got := decode[[]group.Group](t, exported(t)["groups.json"])
+	if !reflect.DeepEqual(got, group.All()) {
+		t.Error("groups.json differs from group.All")
+	}
+}
+
+func TestLocalesRoundTrip(t *testing.T) {
+	cat := decode[localeCatalog](t, exported(t)["locales.json"])
+	if !reflect.DeepEqual(cat.Languages, locale.AllLanguages()) {
+		t.Error("locales.json languages differ from locale.AllLanguages")
+	}
+	if !reflect.DeepEqual(cat.Scripts, locale.AllScripts()) {
+		t.Error("locales.json scripts differ from locale.AllScripts")
+	}
+	if len(cat.LikelySubtags) < 5000 {
+		t.Fatalf("only %d likely_subtags exported", len(cat.LikelySubtags))
+	}
+	if len(cat.Regions) < 20 {
+		t.Fatalf("only %d UN M.49 regions exported", len(cat.Regions))
+	}
+	for _, r := range cat.Regions {
+		if !r.IsValid() {
+			t.Errorf("exported invalid region %q", r)
+		}
+	}
+	// Verify every 3-letter ASCII code recognized by locale.ByLanguage is in Languages or LanguageAliases.
+	knownLangs := make(map[string]bool, len(cat.Languages))
+	for _, l := range cat.Languages {
+		knownLangs[string(l.Code)] = true
+	}
+	for a := byte('a'); a <= 'z'; a++ {
+		for b := byte('a'); b <= 'z'; b++ {
+			for c := byte('a'); c <= 'z'; c++ {
+				code := string([]byte{a, b, c})
+				l, ok := locale.ByLanguage(locale.LanguageCode(code))
+				if !ok {
+					if _, exists := cat.LanguageAliases[code]; exists {
+						t.Errorf("unexpected alias %q", code)
+					}
+					continue
+				}
+				if string(l.Code) == code {
+					if !knownLangs[code] {
+						t.Errorf("missing canonical language %q", code)
+					}
+				} else if got := cat.LanguageAliases[code]; got != string(l.Code) {
+					t.Errorf("language_aliases[%q] = %q, want %q", code, got, l.Code)
+				}
+			}
+		}
+	}
+	for _, c := range choros.All() {
+		want := locale.SpokenIn(c.Alpha2)
+		got := cat.SpokenByCountry[c.Alpha2]
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("spoken_by_country[%s] = %+v, want %+v", c.Alpha2, got, want)
 		}
 	}
 }
