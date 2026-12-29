@@ -443,7 +443,7 @@ def go_module_path(go_root: Path) -> str:
 
 
 def encode_base_conformance(cases: list[dict]) -> list[tuple[int, str, str, str, int]]:
-    """Convert non-holiday conformance.json rows into compact static tuples.
+    """Convert base catalog conformance rows into compact static tuples.
 
     Returns (op_id, arg1, arg2, want_code, want_len) where scalar ops use
     want_len = -1 for null / 0 for hit, and list ops check len == want_len.
@@ -451,7 +451,7 @@ def encode_base_conformance(cases: list[dict]) -> list[tuple[int, str, str, str,
     rows: list[tuple[int, str, str, str, int]] = []
     for entry in cases:
         fn = entry["function"]
-        if fn.startswith(("holidays.", "timezone.")):
+        if fn.startswith(("holidays.", "timezone.", "names.")):
             continue
         if fn not in CONFORMANCE_OPS:
             raise ValueError(f"unsupported conformance function: {fn}")
