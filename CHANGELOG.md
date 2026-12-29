@@ -5,6 +5,8 @@ This project uses CalVer tags (`v1.YYYYMMDD.N`).
 
 ## [Unreleased]
 
+## [v1.20261229.0] - 2026-12-29
+
 ### Fixed
 - Eight multi-zone countries (`AU`, `BR`, `CA`, `FM`, `MH`, `MY`, `RU`, `UZ`) now use their primary time zone city for `Country.Coordinates` (such as São Paulo instead of Fernando de Noronha, Sydney instead of Lord Howe Island, Moscow instead of Kaliningrad, Toronto instead of St. John's, and Kuala Lumpur instead of Kuching), backed by CLDR `primaryZones.json` and documented multi-zone supplements.
 - `countries.json` in `choros-data-<tag>.tar.gz` now omits `coordinates` for uninhabited territories with no IANA time zone (`BV`, `HM`) instead of exporting `(0, 0)`. Go's `Country` struct API is unchanged.
