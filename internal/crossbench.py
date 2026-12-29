@@ -212,58 +212,68 @@ BASE_CASES: tuple[Case, ...] = (
     ),
 )
 
-# Staged Phase 2 cases: active on Go today, and ready for choros-rs / choros-py
-# once their holidays modules land.
+# Phase 2 holiday cases: active across Go, Rust, and Python (auto-skipped for
+# checkouts that do not yet ship a holidays module).
 HOLIDAY_CASES: tuple[Case, ...] = (
     Case(
         name="holidays.is_holiday",
         suite="holidays",
         warm_iters=20_000,
         arg1="BR",
-        arg2="2026-01-01",
-        go_expr="cal := holidays.ForCountry(choros.Alpha2(a)); return cal.IsHoliday(parseDay(b))",
-        rs_expr="false",
-        py_expr="False",
+        arg2="",
+        go_expr="return holidays.ForCountry(choros.Alpha2(a)).IsHoliday(day(2026, 1, 1))",
+        rs_expr="choros::holidays::for_country(a).is_holiday(day(2026, 1, 1))",
+        py_expr="holidays.for_country(a).is_holiday(day(2026, 1, 1))",
     ),
     Case(
         name="holidays.is_business_day",
         suite="holidays",
         warm_iters=20_000,
         arg1="BR",
-        arg2="2026-04-21",
-        go_expr="cal := holidays.ForCountry(choros.Alpha2(a)); got, err := cal.IsBusinessDay(parseDay(b)); return err == nil && !got",
-        rs_expr="false",
-        py_expr="False",
+        arg2="",
+        go_expr="got, err := holidays.ForCountry(choros.Alpha2(a)).IsBusinessDay(day(2026, 4, 21)); return err == nil && !got",
+        rs_expr="matches!(choros::holidays::for_country(a).is_business_day(day(2026, 4, 21)), Ok(false))",
+        py_expr="not holidays.for_country(a).is_business_day(day(2026, 4, 21))",
     ),
     Case(
         name="holidays.business_days_between",
         suite="holidays",
-        warm_iters=5_000,
-        arg1="2026-01-01",
-        arg2="2027-01-01",
-        go_expr='cal := holidays.ForCountry("BR"); n, err := cal.BusinessDaysBetween(parseDay(a), parseDay(b)); return err == nil && n > 240',
-        rs_expr="false",
-        py_expr="False",
+        warm_iters=10_000,
+        arg1="BR",
+        arg2="",
+        go_expr="n, err := holidays.ForCountry(choros.Alpha2(a)).BusinessDaysBetween(day(2026, 1, 1), day(2027, 1, 1)); return err == nil && n > 240",
+        rs_expr="matches!(choros::holidays::for_country(a).business_days_between(day(2026, 1, 1), day(2027, 1, 1)), Ok(n) if n > 240)",
+        py_expr="holidays.for_country(a).business_days_between(day(2026, 1, 1), day(2027, 1, 1)) > 240",
     ),
     Case(
         name="holidays.add_business_days",
         suite="holidays",
         warm_iters=5_000,
         arg1="US",
-        arg2="2026-06-15",
-        go_expr="cal := holidays.ForCountry(choros.Alpha2(a)); d, err := cal.AddBusinessDays(parseDay(b), 30); return err == nil && !d.IsZero()",
-        rs_expr="false",
-        py_expr="False",
+        arg2="",
+        go_expr="d, err := holidays.ForCountry(choros.Alpha2(a)).AddBusinessDays(day(2026, 6, 15), 30); return err == nil && !d.IsZero()",
+        rs_expr="choros::holidays::for_country(a).add_business_days(day(2026, 6, 15), 30).is_ok()",
+        py_expr="holidays.for_country(a).add_business_days(day(2026, 6, 15), 30) is not None",
     ),
     Case(
         name="holidays.next_holiday",
         suite="holidays",
         warm_iters=10_000,
         arg1="DE-BY",
-        arg2="2026-06-15",
-        go_expr="cal := holidays.ForSubdivision(subdivision.Code(a)); _, found := cal.NextHoliday(parseDay(b)); return found",
-        rs_expr="false",
-        py_expr="False",
+        arg2="",
+        go_expr="_, found := holidays.ForSubdivision(subdivision.Code(a)).NextHoliday(day(2026, 6, 15)); return found",
+        rs_expr="choros::holidays::for_subdivision(a).next_holiday(day(2026, 6, 15)).is_ok()",
+        py_expr="holidays.for_subdivision(a).next_holiday(day(2026, 6, 15)) is not None",
+    ),
+    Case(
+        name="conformance.holidays",
+        suite="holidays",
+        warm_iters=100,
+        arg1="",
+        arg2="",
+        go_expr="return runHolidayConformance()",
+        rs_expr="run_holiday_conformance()",
+        py_expr="run_holiday_conformance()",
     ),
 )
 
@@ -283,7 +293,16 @@ CONFORMANCE_OPS: dict[str, int] = {
     "subdivision.by_category": 12,
 }
 
-FOOTPRINT_CONSUMERS = ("baseline", "country", "currency", "subdivision", "base_all")
+HOLIDAY_CONFORMANCE_OPS: dict[str, int] = {
+    "holidays.coverage": 0,
+    "holidays.is_holiday": 1,
+    "holidays.is_business_day": 2,
+    "holidays.business_days_between": 3,
+    "holidays.add_business_days": 4,
+    "holidays.next_holiday": 5,
+}
+
+FOOTPRINT_CONSUMERS = ("baseline", "country", "currency", "subdivision", "holidays", "base_all")
 
 FOOTPRINT_COLUMNS = (
     "lang",
@@ -357,17 +376,68 @@ def encode_base_conformance(cases: list[dict]) -> list[tuple[int, str, str, str,
     return rows
 
 
-def load_base_conformance(
+def _parse_iso_ymd(value: str) -> tuple[int, int, int]:
+    y, m, d = value.split("-")
+    return int(y), int(m), int(d)
+
+
+def encode_holiday_conformance(
+    cases: list[dict],
+) -> list[tuple[int, str, int, int, int, int, int, int, int, int, int, int, int, int]]:
+    """Convert holiday conformance.json rows into compact pre-parsed tuples.
+
+    Returns (op, code, y1, m1, d1, y2, m2, d2, n, want_int, wy, wm, wd, want_err).
+    """
+    rows: list[tuple[int, str, int, int, int, int, int, int, int, int, int, int, int, int]] = []
+    for entry in cases:
+        fn = entry["function"]
+        if not fn.startswith("holidays."):
+            continue
+        if fn not in HOLIDAY_CONFORMANCE_OPS:
+            raise ValueError(f"unsupported holiday conformance function: {fn}")
+        op = HOLIDAY_CONFORMANCE_OPS[fn]
+        args = entry["args"]
+        code = str(args[0])
+        want_err = 1 if entry.get("error") == "no_coverage" else 0
+        want = entry.get("want")
+        y1 = m1 = d1 = y2 = m2 = d2 = n = want_int = wy = wm = wd = 0
+        if op == 0:
+            want_int = len(want)
+        elif op in (1, 2):
+            y1, m1, d1 = _parse_iso_ymd(str(args[1]))
+            if not want_err:
+                want_int = 1 if bool(want) else 0
+        elif op == 3:
+            y1, m1, d1 = _parse_iso_ymd(str(args[1]))
+            y2, m2, d2 = _parse_iso_ymd(str(args[2]))
+            if not want_err:
+                want_int = int(want)
+        elif op == 4:
+            y1, m1, d1 = _parse_iso_ymd(str(args[1]))
+            n = int(args[2])
+            if not want_err:
+                wy, wm, wd = _parse_iso_ymd(str(want))
+        elif op == 5:
+            y1, m1, d1 = _parse_iso_ymd(str(args[1]))
+            if not want_err:
+                wy, wm, wd = _parse_iso_ymd(str(want))
+        rows.append((op, code, y1, m1, d1, y2, m2, d2, n, want_int, wy, wm, wd, want_err))
+    if not rows:
+        raise ValueError("no holiday conformance cases found")
+    return rows
+
+
+def load_conformance_raw(
     go_root: Path,
     rs_root: Path | None,
     py_root: Path | None,
     temp_dir: Path,
-) -> list[tuple[int, str, str, str, int]]:
+) -> list[dict]:
     for candidate_root in (py_root, rs_root):
         if candidate_root is not None:
             path = candidate_root / "data" / "conformance.json"
             if path.is_file():
-                return encode_base_conformance(json.loads(path.read_text(encoding="utf-8")))
+                return json.loads(path.read_text(encoding="utf-8"))
     export_out = temp_dir / "export"
     subprocess.run(
         ["go", "run", "./internal/export", "-version", "v1.00000000.0", "-out", str(export_out)],
@@ -378,7 +448,16 @@ def load_base_conformance(
     archive = export_out / "choros-data-v1.00000000.0.tar.gz"
     subprocess.run(["tar", "-xzf", str(archive), "-C", str(export_out)], check=True)
     generated = export_out / "choros-data-v1.00000000.0" / "conformance.json"
-    return encode_base_conformance(json.loads(generated.read_text(encoding="utf-8")))
+    return json.loads(generated.read_text(encoding="utf-8"))
+
+
+def load_base_conformance(
+    go_root: Path,
+    rs_root: Path | None,
+    py_root: Path | None,
+    temp_dir: Path,
+) -> list[tuple[int, str, str, str, int]]:
+    return encode_base_conformance(load_conformance_raw(go_root, rs_root, py_root, temp_dir))
 
 
 def _go_str(value: str) -> str:
@@ -401,6 +480,7 @@ def measure_go(
     go_root: Path,
     cases: list[Case],
     conformance_rows: list[tuple[int, str, str, str, int]],
+    holiday_rows: list[tuple[int, str, int, int, int, int, int, int, int, int, int, int, int, int]],
     trials: int,
     temp_dir: Path,
 ) -> tuple[list[dict], list[dict]]:
@@ -413,6 +493,7 @@ def measure_go(
         re.M,
     )
 
+    need_holidays = any(c.suite == "holidays" for c in cases)
     consumer_bodies = {
         "baseline": ("", "return true"),
         "country": (f'import "{mod}"\n', '_, ok := choros.ByAlpha2("BR"); return ok'),
@@ -420,6 +501,10 @@ def measure_go(
         "subdivision": (
             f'import "{mod}/subdivision"\n',
             '_, ok := subdivision.ByCode("BR-SP"); return ok',
+        ),
+        "holidays": (
+            f'import "{mod}/holidays"\n',
+            'return len(holidays.ForCountry("BR").Coverage()) > 0',
         ),
         "base_all": (
             f'import (\n\t"{mod}"\n\t"{mod}/currency"\n\t"{mod}/subdivision"\n)\n',
@@ -430,7 +515,8 @@ def measure_go(
 
     footprints: list[dict] = []
     baseline_size = 0
-    for consumer in FOOTPRINT_CONSUMERS:
+    active_consumers = [c for c in FOOTPRINT_CONSUMERS if c != "holidays" or need_holidays]
+    for consumer in active_consumers:
         imports, body = consumer_bodies[consumer]
         src = work / f"fp_{consumer}.go"
         exe = work / f"fp_{consumer}"
@@ -477,13 +563,14 @@ def measure_go(
             }
         )
 
-    need_holidays = any(c.suite == "holidays" for c in cases)
     need_conformance = any(c.name == "conformance.base" for c in cases)
+    need_holiday_conf = any(c.name == "conformance.holidays" for c in cases)
     imports = [
         '"fmt"',
         '"os"',
         '"runtime"',
         '"strconv"',
+        '"strings"',
         '"time"',
         f'"{mod}"',
         f'"{mod}/currency"',
@@ -546,15 +633,72 @@ def measure_go(
 }""",
         ]
 
-    helper_lines = []
-    if need_holidays:
-        helper_lines.append(
-            """func parseDay(s string) time.Time {
-	t, err := time.Parse(time.DateOnly, s)
-	if err != nil { panic(err) }
-	return t
-}"""
+    helper_lines = [
+        "func day(y, m, d int) time.Time { return time.Date(y, time.Month(m), d, 0, 0, 0, 0, time.UTC) }",
+        "func runHolidayConformance() bool { return true }",
+    ]
+    if need_holiday_conf:
+        h_entries = ",\n\t".join(
+            f"{{{op}, {_go_str(code)}, {y1}, {m1}, {d1}, {y2}, {m2}, {d2}, {n}, {wi}, {wy}, {wm}, {wd}, {we}}}"
+            for op, code, y1, m1, d1, y2, m2, d2, n, wi, wy, wm, wd, we in holiday_rows
         )
+        helper_lines = [
+            "func day(y, m, d int) time.Time { return time.Date(y, time.Month(m), d, 0, 0, 0, 0, time.UTC) }",
+            "type holRow struct { op int; code string; y1, m1, d1, y2, m2, d2, n, wantInt, wy, wm, wd, wantErr int }",
+            f"var holTable = []holRow{{\n\t{h_entries},\n}}",
+            """func calFor(code string) holidays.Calendar {
+	if strings.Contains(code, "-") {
+		return holidays.ForSubdivision(subdivision.Code(code))
+	}
+	return holidays.ForCountry(choros.Alpha2(code))
+}
+
+func runHolidayConformance() bool {
+	for i := range holTable {
+		r := &holTable[i]
+		c := calFor(r.code)
+		switch r.op {
+		case 0:
+			if len(c.Coverage()) != r.wantInt { return false }
+		case 1:
+			got := 0
+			if c.IsHoliday(day(r.y1, r.m1, r.d1)) { got = 1 }
+			if got != r.wantInt { return false }
+		case 2:
+			v, err := c.IsBusinessDay(day(r.y1, r.m1, r.d1))
+			if r.wantErr != 0 {
+				if err == nil { return false }
+			} else {
+				got := 0
+				if v { got = 1 }
+				if err != nil || got != r.wantInt { return false }
+			}
+		case 3:
+			v, err := c.BusinessDaysBetween(day(r.y1, r.m1, r.d1), day(r.y2, r.m2, r.d2))
+			if r.wantErr != 0 {
+				if err == nil { return false }
+			} else if err != nil || v != r.wantInt {
+				return false
+			}
+		case 4:
+			v, err := c.AddBusinessDays(day(r.y1, r.m1, r.d1), r.n)
+			if r.wantErr != 0 {
+				if err == nil { return false }
+			} else if err != nil || v.Year() != r.wy || int(v.Month()) != r.wm || v.Day() != r.wd {
+				return false
+			}
+		case 5:
+			h, ok := c.NextHoliday(day(r.y1, r.m1, r.d1))
+			if r.wantErr != 0 {
+				if ok { return false }
+			} else if !ok || h.Date.Year() != r.wy || int(h.Date.Month()) != r.wm || h.Date.Day() != r.wd {
+				return false
+			}
+		}
+	}
+	return true
+}""",
+        ]
 
     switch_arms = []
     for c in cases:
@@ -606,6 +750,7 @@ func main() {{
 		panic("bad iterations")
 	}}
 	// Ensure packages remain referenced even when a suite subset runs.
+	_ = strings.Contains
 	_ = time.UTC
 	_ = choros.BR
 	_ = currency.Code("BRL")
@@ -692,6 +837,7 @@ def measure_rust(
     rs_root: Path,
     cases: list[Case],
     conformance_rows: list[tuple[int, str, str, str, int]],
+    holiday_rows: list[tuple[int, str, int, int, int, int, int, int, int, int, int, int, int, int]],
     trials: int,
     temp_dir: Path,
 ) -> tuple[list[dict], list[dict]]:
@@ -719,6 +865,8 @@ def measure_rust(
         check=True,
     )
 
+    has_holidays = (rs_root / "src" / "holidays.rs").is_file()
+    need_holidays = has_holidays and any(c.suite == "holidays" for c in cases)
     consumer_bodies = {
         "baseline": ("false", "std::hint::black_box(true)"),
         "country": (
@@ -733,6 +881,10 @@ def measure_rust(
             "true",
             'choros::subdivision::by_code(std::hint::black_box("BR-SP")).is_some()',
         ),
+        "holidays": (
+            "true",
+            '!choros::holidays::for_country(std::hint::black_box("BR")).coverage().is_empty()',
+        ),
         "base_all": (
             "true",
             'choros::country::by_alpha2(std::hint::black_box("BR")).is_some() && '
@@ -743,7 +895,8 @@ def measure_rust(
 
     footprints: list[dict] = []
     baseline_size = 0
-    for consumer in FOOTPRINT_CONSUMERS:
+    active_consumers = [c for c in FOOTPRINT_CONSUMERS if c != "holidays" or need_holidays]
+    for consumer in active_consumers:
         needs_extern, expr = consumer_bodies[consumer]
         src = work / f"fp_{consumer}.rs"
         exe = work / f"fp_{consumer}"
@@ -783,13 +936,59 @@ def measure_rust(
             }
         )
 
-    has_holidays = (rs_root / "src" / "holidays.rs").is_file()
     supported_cases = [c for c in cases if c.suite != "holidays" or has_holidays]
     if not supported_cases:
         return footprints, []
 
     need_conformance = any(c.name == "conformance.base" for c in supported_cases)
-    conf_code = "fn run_conformance() -> bool { true }"
+    need_holiday_conf = has_holidays and any(c.name == "conformance.holidays" for c in supported_cases)
+    day_helper = (
+        "fn day(y: i32, m: u8, d: u8) -> choros::Date { choros::Date::new(y, m, d).unwrap() }\n"
+        if need_holidays
+        else ""
+    )
+    hol_conf_code = "#[allow(dead_code)]\nfn run_holiday_conformance() -> bool { true }"
+    if need_holiday_conf:
+        h_entries = ",\n    ".join(
+            f"({op}u8, {_rs_str(code)}, {y1}i32, {m1}u8, {d1}u8, {y2}i32, {m2}u8, {d2}u8, {n}i32, {wi}i32, {wy}i32, {wm}u8, {wd}u8, {we}u8)"
+            for op, code, y1, m1, d1, y2, m2, d2, n, wi, wy, wm, wd, we in holiday_rows
+        )
+        hol_conf_code = f"""static HOL_TABLE: &[(u8, &str, i32, u8, u8, i32, u8, u8, i32, i32, i32, u8, u8, u8)] = &[
+    {h_entries},
+];
+
+#[inline(never)]
+fn run_holiday_conformance() -> bool {{
+    for &(op, code, y1, m1, d1, y2, m2, d2, n, want_int, wy, wm, wd, want_err) in std::hint::black_box(HOL_TABLE) {{
+        let cal = choros::holidays::calendar(code);
+        let ok = match op {{
+            0 => cal.coverage().len() == want_int as usize,
+            1 => (cal.is_holiday(day(y1, m1, d1)) as i32) == want_int,
+            2 => match cal.is_business_day(day(y1, m1, d1)) {{
+                Ok(v) => want_err == 0 && (v as i32) == want_int,
+                Err(_) => want_err != 0,
+            }},
+            3 => match cal.business_days_between(day(y1, m1, d1), day(y2, m2, d2)) {{
+                Ok(v) => want_err == 0 && v == want_int,
+                Err(_) => want_err != 0,
+            }},
+            4 => match cal.add_business_days(day(y1, m1, d1), n) {{
+                Ok(d) => want_err == 0 && d.year() == wy && d.month() == wm && d.day() == wd,
+                Err(_) => want_err != 0,
+            }},
+            5 => match cal.next_holiday(day(y1, m1, d1)) {{
+                Ok(h) => want_err == 0 && h.date.year() == wy && h.date.month() == wm && h.date.day() == wd,
+                Err(_) => want_err != 0,
+            }},
+            _ => false,
+        }};
+        if !ok {{
+            return false;
+        }}
+    }}
+    true
+}}"""
+    conf_code = "#[allow(dead_code)]\nfn run_conformance() -> bool { true }"
     if need_conformance:
         entries = ",\n    ".join(
             f"({op}u8, {_rs_str(a1)}, {_rs_str(a2)}, {_rs_str(wc)}, {wl}isize)"
@@ -915,7 +1114,9 @@ fn snap() -> (u64, u64) {{
     (ALLOC_BYTES.load(Relaxed), ALLOC_COUNT.load(Relaxed))
 }}
 
+{day_helper}
 {conf_code}
+{hol_conf_code}
 
 #[inline(never)]
 fn dispatch(name: &str) -> bool {{
@@ -1012,6 +1213,7 @@ def measure_python(
     py_root: Path,
     cases: list[Case],
     conformance_rows: list[tuple[int, str, str, str, int]],
+    holiday_rows: list[tuple[int, str, int, int, int, int, int, int, int, int, int, int, int, int]],
     trials: int,
     temp_dir: Path,
 ) -> tuple[list[dict], list[dict]]:
@@ -1021,16 +1223,20 @@ def measure_python(
     pkg_dir = src_dir / "choros"
     env = dict(os.environ, PYTHONPATH=str(src_dir), PYTHONDONTWRITEBYTECODE="1")
 
+    has_holidays = (pkg_dir / "holidays.py").is_file()
+    need_holidays = has_holidays and any(c.suite == "holidays" for c in cases)
     consumer_imports = {
         "baseline": "",
         "country": "import choros.country",
         "currency": "import choros.currency",
         "subdivision": "import choros.subdivision",
+        "holidays": "import choros.holidays",
         "base_all": "import choros.country, choros.currency, choros.subdivision",
     }
 
     footprints: list[dict] = []
-    for consumer in FOOTPRINT_CONSUMERS:
+    active_consumers = [c for c in FOOTPRINT_CONSUMERS if c != "holidays" or need_holidays]
+    for consumer in active_consumers:
         stmt = consumer_imports[consumer]
         if not stmt:
             footprints.append(
@@ -1094,7 +1300,6 @@ def measure_python(
             }
         )
 
-    has_holidays = (pkg_dir / "holidays.py").is_file()
     supported_cases = [c for c in cases if c.suite != "holidays" or has_holidays]
     if not supported_cases:
         return footprints, []
@@ -1109,15 +1314,50 @@ def measure_python(
         for name, (a1, a2, expr) in case_table.items()
     )
     need_conformance = any(c.name == "conformance.base" for c in supported_cases)
+    need_holiday_conf = has_holidays and any(c.name == "conformance.holidays" for c in supported_cases)
     conf_data = repr(tuple(conformance_rows)) if need_conformance else "()"
+    hol_data = repr(tuple(holiday_rows)) if need_holiday_conf else "()"
+    hol_import = "from choros import holidays\n" if need_holidays else ""
 
     runner.write_text(
-        f"""import sys
+        f"""import datetime
+import sys
 import time
 import tracemalloc
 from choros import country, currency, subdivision
-
+{hol_import}
+day = datetime.date
 CONF_TABLE = {conf_data}
+HOL_TABLE = {hol_data}
+
+
+def run_holiday_conformance() -> bool:
+    for op, code, y1, m1, d1, y2, m2, d2, n, want_int, wy, wm, wd, want_err in HOL_TABLE:
+        cal = holidays.calendar(code)
+        try:
+            if op == 0:
+                ok = len(cal.coverage()) == want_int
+            elif op == 1:
+                ok = int(cal.is_holiday(day(y1, m1, d1))) == want_int
+            elif op == 2:
+                v = cal.is_business_day(day(y1, m1, d1))
+                ok = (not want_err) and int(v) == want_int
+            elif op == 3:
+                v = cal.business_days_between(day(y1, m1, d1), day(y2, m2, d2))
+                ok = (not want_err) and v == want_int
+            elif op == 4:
+                d = cal.add_business_days(day(y1, m1, d1), n)
+                ok = (not want_err) and d == day(wy, wm, wd)
+            elif op == 5:
+                h = cal.next_holiday(day(y1, m1, d1))
+                ok = (not want_err) and h.date == day(wy, wm, wd)
+            else:
+                ok = False
+        except holidays.NoCoverageError:
+            ok = bool(want_err)
+        if not ok:
+            return False
+    return True
 
 
 def run_conformance() -> bool:
@@ -1231,7 +1471,7 @@ if __name__ == "__main__":
             py_iters = 5_000
         elif c.warm_iters >= 5_000:
             py_iters = 1_000
-        elif c.name == "conformance.base":
+        elif c.name in ("conformance.base", "conformance.holidays"):
             py_iters = 25
         time_runs = [
             list(
@@ -1439,20 +1679,24 @@ def main(argv: list[str] | None = None) -> int:
 
     with TemporaryDirectory() as tmp:
         temp_dir = Path(tmp)
-        conformance_rows = (
-            load_base_conformance(go_root, rs_root, py_root, temp_dir)
-            if any(c.name == "conformance.base" for c in cases)
+        need_base_conf = any(c.name == "conformance.base" for c in cases)
+        need_hol_conf = any(c.name == "conformance.holidays" for c in cases)
+        raw_conf = (
+            load_conformance_raw(go_root, rs_root, py_root, temp_dir)
+            if (need_base_conf or need_hol_conf)
             else []
         )
+        conformance_rows = encode_base_conformance(raw_conf) if need_base_conf else []
+        holiday_rows = encode_holiday_conformance(raw_conf) if need_hol_conf else []
 
         if "go" in wanted_langs and (go_root / "go.mod").is_file():
-            fp, res = measure_go(go_root, cases, conformance_rows, args.trials, temp_dir)
+            fp, res = measure_go(go_root, cases, conformance_rows, holiday_rows, args.trials, temp_dir)
             if not args.skip_footprints:
                 all_footprints.extend(fp)
             all_results.extend(res)
 
         if "rust" in wanted_langs and rs_root is not None and (rs_root / "src" / "lib.rs").is_file():
-            fp, res = measure_rust(rs_root, cases, conformance_rows, args.trials, temp_dir)
+            fp, res = measure_rust(rs_root, cases, conformance_rows, holiday_rows, args.trials, temp_dir)
             if not args.skip_footprints:
                 all_footprints.extend(fp)
             all_results.extend(res)
@@ -1462,7 +1706,7 @@ def main(argv: list[str] | None = None) -> int:
             and py_root is not None
             and (py_root / "src" / "choros" / "__init__.py").is_file()
         ):
-            fp, res = measure_python(py_root, cases, conformance_rows, args.trials, temp_dir)
+            fp, res = measure_python(py_root, cases, conformance_rows, holiday_rows, args.trials, temp_dir)
             if not args.skip_footprints:
                 all_footprints.extend(fp)
             all_results.extend(res)

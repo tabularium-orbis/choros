@@ -50,6 +50,23 @@ class CrossBenchTests(unittest.TestCase):
                 [{"function": "unknown.fn", "args": ["x"], "want": "y"}]
             )
 
+    def test_encode_holiday_conformance(self) -> None:
+        sample = [
+            {"function": "country.by_alpha2", "args": ["br"], "want": "BR"},
+            {"function": "holidays.coverage", "args": ["BR"], "want": [2026, 2027]},
+            {"function": "holidays.is_holiday", "args": ["BR", "2026-01-01"], "want": True},
+            {"function": "holidays.is_business_day", "args": ["AR", "2025-12-31"], "want": None, "error": "no_coverage"},
+            {"function": "holidays.business_days_between", "args": ["BR", "2026-01-01", "2027-01-01"], "want": 249},
+            {"function": "holidays.add_business_days", "args": ["BR", "2026-06-15", -100], "want": "2026-01-21"},
+            {"function": "holidays.next_holiday", "args": ["BR", "2026-01-01"], "want": "2026-04-03"},
+        ]
+        rows = crossbench.encode_holiday_conformance(sample)
+        self.assertEqual(len(rows), 6)
+        self.assertEqual(rows[0], (0, "BR", 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0))
+        self.assertEqual(rows[2], (2, "AR", 2025, 12, 31, 0, 0, 0, 0, 0, 0, 0, 0, 1))
+        self.assertEqual(rows[4], (4, "BR", 2026, 6, 15, 0, 0, 0, -100, 0, 2026, 1, 21, 0))
+        self.assertEqual(rows[5], (5, "BR", 2026, 1, 1, 0, 0, 0, 0, 0, 2026, 4, 3, 0))
+
     def test_markdown_and_csv_formatting(self) -> None:
         footprints = [
             {
