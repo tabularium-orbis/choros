@@ -13,6 +13,7 @@ class CrossBenchTests(unittest.TestCase):
         holidays = crossbench.select_cases("holidays")
         timezone = crossbench.select_cases("timezone")
         names = crossbench.select_cases("names")
+        search = crossbench.select_cases("search")
         both = crossbench.select_cases("all")
 
         self.assertTrue(all(c.suite == "base" for c in base))
@@ -22,7 +23,11 @@ class CrossBenchTests(unittest.TestCase):
         self.assertTrue(all(c.suite == "timezone" for c in timezone))
         self.assertTrue(all(c.suite == "names" for c in names))
         self.assertTrue(any(c.name == "conformance.names" for c in names))
-        self.assertEqual(len(both), len(base) + len(holidays) + len(timezone) + len(names))
+        self.assertTrue(all(c.suite == "search" for c in search))
+        self.assertTrue(any(c.name == "conformance.search" for c in search))
+        self.assertEqual(
+            len(both), len(base) + len(holidays) + len(timezone) + len(names) + len(search)
+        )
         with self.assertRaises(ValueError):
             crossbench.select_cases("unknown")
 
@@ -105,6 +110,20 @@ class CrossBenchTests(unittest.TestCase):
         self.assertEqual(rows, [(0, "BR", "pt-BR", "Brasil", 0), (4, "ZZZ", "en", "", -1)])
         with self.assertRaisesRegex(ValueError, "no names conformance"):
             crossbench.encode_names_conformance([])
+
+    def test_encode_search_conformance(self) -> None:
+        rows = crossbench.encode_search_conformance([
+            {"function": "search.countries", "args": ["BRN"], "want": ["BN", "BH"]},
+            {"function": "search.currencies", "args": ["r$"], "want": ["BRL"]},
+            {"function": "search.timezones", "args": ["+999"], "want": []},
+            {"function": "names.country", "args": ["BR", "pt-BR"], "want": "Brasil"},
+        ])
+        self.assertEqual(
+            rows,
+            [(0, "BRN", ("BN", "BH")), (1, "r$", ("BRL",)), (2, "+999", ())],
+        )
+        with self.assertRaisesRegex(ValueError, "no search conformance"):
+            crossbench.encode_search_conformance([])
 
     def test_markdown_and_csv_formatting(self) -> None:
         footprints = [

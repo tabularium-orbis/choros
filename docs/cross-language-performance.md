@@ -27,8 +27,11 @@
 - **Phase 4 — Localized names (`--suite names`, implemented):**
   - Country display and short names, region names, currency names and symbols, timezone exemplar cities, and native country endonyms. Cases measure the first lookup separately from repeated lookups and run `conformance.names` against exactly the **89 `names.*` rows** in `conformance.json` (22 country, 22 country-short, 21 timezone-city, 7 region, 7 currency, 7 currency-symbol, and 3 native-country rows).
   - Locale fallback follows BCP 47 tags and CLDR parent locales. Cold timing includes lazy lookup setup; warm timing measures repeated calls after the first call. The names consumer footprint includes localized tables and package initialization.
-- **Phase 5 — Extended catalogs (future parity):**
-  - `search` (cold index build vs warm ranked query, mirroring [docs/performance.md](performance.md)), `phone` (`ParseE164`, formatting), `address` (postal regex validation & rendering), `geo` (`SharesBorder`, `Nearest`), `group`, `locale`, `preferences`, and `travel`.
+- **Phase 5 — Ranked search (`--suite search`, implemented):**
+  - Country exact-code, exact-label, prefix, and one-edit typo lookups; currency symbol and localized text lookups; timezone primary city and secondary country-name lookups; plus `conformance.search` against all **136 `search.*` rows** in `conformance.json` (76 country, 33 currency, 27 timezone).
+  - Measures cold index construction (Go's lazy runtime builders vs Rust's static `.rodata` pre-folded bitmasked tables and Python's generated pre-folded tables), warm latency/allocations by match type, and `search` consumer footprint.
+- **Phase 6 — Extended catalogs (future parity):**
+  - `search.Subdivisions`/`Languages`/`Scripts`/`Groups`, `phone` (`ParseE164`, formatting), `address` (postal regex validation & rendering), `geo` (`SharesBorder`, `Nearest`), `group`, `locale`, `preferences`, and `travel`.
 
 ## Reproduction
 
@@ -39,6 +42,7 @@ python3 -B internal/crossbench.py --trials 7 --require-all
 python3 -B internal/crossbench.py --format csv > /tmp/crossbench.csv
 python3 -B internal/crossbench.py --langs go --suite all
 python3 -B internal/crossbench.py --suite names --trials 7 --require-all
+python3 -B internal/crossbench.py --suite search --trials 7 --require-all
 python3 -B -m unittest internal.test_crossbench
 ```
 
@@ -93,6 +97,34 @@ Measured on Linux amd64 (Go 1.27.5, `rustc` 1.100.1, Python 3.15.3), 7 fresh-pro
 - **Startup vs warm dict trade-off:** Go and Rust both initialize with **0 B heap / 0 µs** via static `.rodata` tables. Python spends ~16 ms / 1.58 MiB importing `country`/`currency` (and ~22 ms / 3.06 MiB when `subdivision` is loaded — down from ~128 ms after replacing repeated tuple concatenation with list accumulation), buying ~105–216 ns `O(1)` dict lookups on warm code queries.
 - **Impact of static indexing in `choros-rs`:** Generating sorted static code and pre-folded name tables plus zero-allocation ASCII comparisons cut `choros-rs` `conformance.base` from `17.65 ms` (134,985 allocations) to **`176.3 µs`** (1,169 allocations — a **100× speedup**), dropped every code and `subdivision.{by_code,by_country,top_level,children}` lookup to **0 B / 0 allocations** (`24–64 ns`), and kept consumer binary sizes unchanged (`0 B` delta on `country`, `subdivision`, and `base_all`).
 - **Defensive copy cost in Go:** Go clones returned slices (`slices.Clone` on `Country`, `Currency`, and `subdivision.ByCountry`), accounting for its small per-call allocations (`72 B` on `ByAlpha2`, `2,304 B` on `subdivision.ByCountry("BR")`), whereas Rust returns zero-copy `&'static` borrows and `impl Iterator` views (`50–64 ns`) and Python returns frozen `tuple`/`@dataclass(frozen=True, slots=True)` singletons.
+
+## Search snapshot (`v1.20261229.3`, `0.5.0` candidates)
+
+Measured with Go 1.27.5, `rustc` 1.100.1, and Python 3.15.3 on Linux amd64. Each latency is the median of 7 fresh-process trials (`python3 -B internal/crossbench.py --suite search --trials 7 --require-all`). `conformance.search` checks all 136 ranked search vectors (76 country, 33 currency, 27 timezone) with exact full-order comparison. Python allocation figures measure retained memory per call between `tracemalloc` snapshots and exclude temporary allocations released during the loop.
+
+### Search consumer footprint
+
+| Consumer | Language | Artifact (B) | Delta over baseline (B) | Init (µs) | Init heap (B) |
+|---|---|---:|---:|---:|---:|
+| `search` | go | 2,621,600 | 1,404,928 | 0 | 0 |
+| `search` | rust | 1,025,664 | 692,224 | 0 | 0 |
+| `search` | python | 743,192 | 743,192 | 115,135 | 5,168,335 |
+
+### Search lookup latency and heap allocations
+
+| Case | go cold | go warm | go warm B (allocs) | rust cold | rust warm | rust warm B (allocs) | python cold | python warm | python warm B (allocs) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `search.countries.code` | 7.02 µs | 416 ns | 448 (5) | 4.33 µs | 41 ns | 8 (1) | 8.60 µs | 463 ns | 0 (0) |
+| `search.countries.exact` | 3.38 ms | 14.9 µs | 472 (7) | 49.6 µs | 26.2 µs | 83 (4) | 1.16 ms | 890.4 µs | 0 (0) |
+| `search.countries.prefix` | 3.61 ms | 17.2 µs | 1,952 (16) | 47.7 µs | 25.8 µs | 83 (4) | 1.09 ms | 884.6 µs | 0 (0) |
+| `search.countries.typo` | 3.57 ms | 11.3 µs | 472 (7) | 35.0 µs | 17.1 µs | 83 (4) | 984.9 µs | 861.8 µs | 0 (0) |
+| `search.currencies.symbol` | 3.18 ms | 2.38 µs | 2,368 (18) | 9.33 µs | 53 ns | 144 (1) | 11.8 µs | 1.01 µs | 0 (0) |
+| `search.currencies.text` | 2.93 ms | 13.2 µs | 192 (6) | 41.5 µs | 17.9 µs | 125 (5) | 883.3 µs | 733.4 µs | 0 (0) |
+| `search.timezones.city` | 6.83 ms | 35.8 µs | 176 (6) | 74.6 µs | 38.9 µs | 157 (4) | 4.08 ms | 2.43 ms | 11 (0) |
+| `search.timezones.country` | 6.76 ms | 49.5 µs | 2,288 (24) | 96.6 µs | 56.5 µs | 531 (6) | 4.12 ms | 2.72 ms | 12 (0) |
+| `conformance.search` (136 rows) | 12.48 ms | 2.72 ms | 134,088 (1228) | 3.15 ms | 3.12 ms | 13,539 (429) | 105.05 ms | 101.72 ms | 119 (2) |
+
+- **Static `.rodata` search slabs vs lazy runtime builders:** Rust pre-computes folded labels and 64-bit rune masks into static `.rodata` tables (`+692 KiB` binary delta, `0 B` init heap), avoiding Go's `2.9–6.8 ms` first-query index construction (`35–97 µs` cold in Rust) and running exact code/symbol lookups in `41–53 ns` (`1` alloc). On warm text queries, Go (`11.3–49.5 µs`) and Rust (`17.1–56.5 µs`) are close in latency while Rust allocates ~10× fewer bytes across the 136-case conformance batch (`13.5 KiB` vs `134 KiB`). Python keeps `choros.search` lazily loaded and generates standalone pre-folded tables (`743 KiB`, avoiding `_generated_names.py`).
 
 ## Names snapshot (`v1.20261229.2`, `0.4.0` candidates)
 
