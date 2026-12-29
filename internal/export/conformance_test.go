@@ -181,6 +181,13 @@ func TestKnownCases(t *testing.T) {
 		{Function: "timezone.from_windows", Args: []any{"Eastern Standard Time", "CA"}, Want: "America/Toronto"},
 		{Function: "timezone.to_windows", Args: []any{" etc/utc "}, Want: "UTC"},
 		{Function: "timezone.nearest", Args: []any{-23.5505, -46.6333}, Want: "America/Sao_Paulo"},
+		{Function: "names.country", Args: []any{"BR", "pt-BR"}, Want: "Brasil"},
+		{Function: "names.country", Args: []any{"SA", "es-CO"}, Want: "Arabia Saudita"},
+		{Function: "names.country_short", Args: []any{"US", "eng"}, Want: "US"},
+		{Function: "names.country_short", Args: []any{"BR", " PT_br-u-nu-latn "}, Want: "Brasil"},
+		{Function: "names.native_country", Args: []any{"JP"}, Want: "日本"},
+		{Function: "names.currency_symbol", Args: []any{"USD", "en"}, Want: "$"},
+		{Function: "names.timezone_city", Args: []any{"Invalid/Zone", "en"}, Want: nil},
 	} {
 		if !slices.ContainsFunc(cases, func(c testCase) bool { return reflect.DeepEqual(c, want) }) {
 			t.Errorf("no exported case matches %+v", want)
@@ -193,7 +200,7 @@ func TestKnownCases(t *testing.T) {
 		}
 		seen[c.Function] = true
 	}
-	if len(seen) != 29 {
+	if len(seen) != 36 {
 		t.Errorf("%d functions covered: %v", len(seen), seen)
 	}
 }

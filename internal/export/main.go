@@ -15,6 +15,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"github.com/tabularium-orbis/choros/internal/namedata"
 	"io"
 	"log"
 	"os"
@@ -104,6 +105,17 @@ func build(root, version string) ([]file, error) {
 		{"subdivisions.json", subdivisions()},
 		{"holidays.json", calendars()},
 		{"timezones.json", timezones()},
+		{"names.json", map[string]any{
+			"locales":          namedata.SupportedLocales,
+			"aliases":          namedata.LocaleAliases,
+			"parents":          namedata.ParentLocales,
+			"countries":        namedata.CountriesByLocale,
+			"regions":          namedata.RegionsByLocale,
+			"currencies":       namedata.CurrenciesByLocale,
+			"symbols":          namedata.CurrencySymbolsByLocale,
+			"timezone_cities":  namedata.TimezoneCitiesByLocale,
+			"native_countries": namedata.NativeCountries,
+		}},
 		{"conformance.json", conformance()},
 	} {
 		data, err := encode(f.value)
