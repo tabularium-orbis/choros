@@ -64,6 +64,9 @@ func buildUpstreamSourceSpecs() []upstreamSourceSpec {
 	add("tz_backward", false, false, func(_, _, _, tz string) string {
 		return fmt.Sprintf("https://raw.githubusercontent.com/eggert/tz/%s/backward", tz)
 	})
+	add("zone.tab", false, false, func(_, _, _, tz string) string {
+		return fmt.Sprintf("https://raw.githubusercontent.com/eggert/tz/%s/zone.tab", tz)
+	})
 	add("zone1970.tab", false, false, func(_, _, _, tz string) string {
 		return fmt.Sprintf("https://raw.githubusercontent.com/eggert/tz/%s/zone1970.tab", tz)
 	})

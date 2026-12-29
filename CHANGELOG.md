@@ -5,6 +5,9 @@ This project uses CalVer tags (`v1.YYYYMMDD.N`).
 
 ## [Unreleased]
 
+### Fixed
+- 97 countries and territories that share a time zone now have their own `Country.Coordinates`. Before, 96 of them had those of the zone's main city in another country: Norway, Sweden and Denmark had Berlin's, Germany had Zurich's, and Iceland had Abidjan's. Ukraine's point moves from Simferopol to Kyiv, its main zone. This also corrects `geo.DistanceKm`, `geo.DistanceMiles`, `geo.Bearing` and `geo.Nearest` for them. Time zone coordinates are unchanged.
+
 ## [v1.20261228.2] - 2026-12-28
 
 ### Added

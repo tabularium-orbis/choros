@@ -331,6 +331,11 @@
       "sha256": "8a32e37d6280acd0e233c4922780e51d9e88c11d2574f90d032d064d33322460",
       "size": 20609
     },
+    "zone.tab": {
+      "url": "https://raw.githubusercontent.com/eggert/tz/8ddc342da873577625dd56cc5769dc168fc03907/zone.tab",
+      "sha256": "e2e8e31c4e10f44576c79345e76060591dbb3eef6ce14e006afc8a373caa9593",
+      "size": 18809
+    },
     "zone1970.tab": {
       "url": "https://raw.githubusercontent.com/eggert/tz/8ddc342da873577625dd56cc5769dc168fc03907/zone1970.tab",
       "sha256": "5f23781702bf51408ff1581daa109ab3b9257fb433b1554e579d92172892c0cf",

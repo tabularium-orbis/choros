@@ -43,7 +43,8 @@ SHAs remain the exact snapshot identity.
   commit SHAs before downloading. Those immutable SHAs are written into source
   URLs and the manifest. `-fetch-names` resolves its CLDR ref the same way.
 - The upstream map now fetches `zone1970.tab` from the selected tz commit and
-  records its URL.
+  records its URL. `zone.tab`, added later from the same commit, supplies
+  coordinates for countries that `zone1970.tab` never lists first in a zone.
 - The manifest records source URLs for all 61 files, including the live
   libaddressinput endpoint. The live refresh retrieved 253 address
   entries at `2026-12-21T00:43:54Z`. A failed country request now stops the
