@@ -35,6 +35,7 @@ class CrossBenchTests(unittest.TestCase):
             {"function": "holidays.is_business_day", "args": ["BR", "2026-01-01"], "want": False},
             {"function": "timezone.by_id", "args": ["America/Sao_Paulo"], "want": "America/Sao_Paulo"},
             {"function": "names.country", "args": ["BR", "pt-BR"], "want": "Brasil"},
+            {"function": "search.countries", "args": ["Brazli"], "want": ["BR"]},
         ]
         rows = crossbench.encode_base_conformance(sample)
         self.assertEqual(

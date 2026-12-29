@@ -79,6 +79,47 @@ For timezone cities, try the supplied zone ID, then its canonical ID from
 and at least one supported locale in the fallback chain. Use the last segment
 of the canonical ID and replace underscores with spaces.
 
+## Ranked search
+
+Ranked search (`search.countries`, `search.currencies`, and `search.timezones`)
+uses only the existing `countries.json`, `currencies.json`, `timezones.json`,
+and `names.json` tables. Empty or unmatched queries return an empty list `[]`.
+
+- **Text normalization (`words`):** Trim whitespace, lowercase, remove
+  nonspacing marks (`Mn`) belonging to the Unicode `Inherited`, `Arabic`, or
+  `Hebrew` scripts plus Devanagari nukta (`U+093C`) — leaving Indic, Tamil, and
+  Southeast Asian vowel signs intact — fold Latin diacritics/ligatures and
+  typographic apostrophes, then join maximal runs of letters (`L`), numbers
+  (`N`), and spacing/nonspacing marks (`Mn`, `Mc`) with single spaces.
+- **Text ranking:** Compare the normalized query `q` (length `n` in Unicode
+  scalar values) against each item's deduplicated normalized labels, taking the
+  best rank: `0` exact (`label == q`), `1` prefix (`label` starts with `q`),
+  `2` word prefix (`n >= 2` and `" " + q` in `label`), `3` substring (`n >= 3`
+  and `q` in `label`), and `4` one Damerau-Levenshtein edit on Unicode scalar
+  values (`n >= 4`: single substitution, insertion, deletion, or adjacent
+  transposition).
+- **`search.countries`:** Trim input first. `+calling` codes return matching
+  countries sorted by `alpha2` without falling back to text on a miss. Exact
+  precedence before text: `.tld` (ASCII lowercase), 2-byte ASCII `alpha2`,
+  3-byte ASCII digits `numeric`, 3-byte ASCII `alpha3` followed by deduplicated
+  `ioc` and `fifa` extras sorted by `alpha2`, or an 8-byte flag emoji (two
+  regional indicators). Text labels come from `name`, `official_name`,
+  `demonym`, `aliases`, `names.json` `native_countries`, and all `names.json`
+  `countries` rows (`Name`, `Alt.Short`, `Alt.Variant`). Ties sort by `alpha2`.
+- **`search.currencies`:** Trim input first. Exact precedence before text:
+  3-byte ASCII digits `numeric`, 3-byte ASCII `code`, then currency symbols
+  from `currencies.json` `symbol` and `names.json` `symbols` (exact case first,
+  then Unicode lowercase, ordered by country adoption count descending then
+  `code`). Text labels come from `name` and `names.json` `currencies`. Ties
+  prefer currencies with non-empty `countries`, then sort by `code`.
+- **`search.timezones`:** Trim input first. Exact canonical IDs and legacy
+  aliases (`timezone.resolve`) take precedence over text. Primary labels come
+  from canonical IDs and legacy aliases (replacing `_` with spaces: full ID,
+  last `/` segment, and last two segments joined by space when there are at
+  least three segments), `comment`, and `names.json` `timezone_cities`. Items
+  with no primary match fall back to secondary country-label matches across
+  `countries` at `rank + 5`. Ties sort by canonical `id`.
+
 ## Test cases
 
 Each entry in `conformance.json` has a `function`, its `args`, and either `want` or `error`:
