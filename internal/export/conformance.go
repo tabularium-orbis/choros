@@ -8,6 +8,7 @@ import (
 	"github.com/tabularium-orbis/choros/currency"
 	"github.com/tabularium-orbis/choros/holidays"
 	"github.com/tabularium-orbis/choros/subdivision"
+	"github.com/tabularium-orbis/choros/timezone"
 )
 
 // testCase records one call and its result in this module. Want is null when a
@@ -41,6 +42,7 @@ func conformance() []testCase {
 	s.currencies()
 	s.subdivisions()
 	s.holidays()
+	s.timezones()
 	return s
 }
 
@@ -212,3 +214,103 @@ func date(year int, month time.Month, d int) time.Time {
 }
 
 func day(t time.Time) string { return t.Format(time.DateOnly) }
+
+func (s *suite) timezones() {
+	idInputs := []string{
+		"", " ", "America/Sao_Paulo", "america/sao_paulo", " Europe/Zurich\t",
+		"Asia/Calcutta", "US/Eastern", "UTC", "Etc/UTC", "Mars/Olympus_Mons",
+		"Amerıca/Sao_Paulo",
+	}
+	for _, in := range idInputs {
+		z, ok := timezone.ByID(timezone.ID(in))
+		s.lookup("timezone.by_id", string(z.ID), ok, in)
+		canon, ok := timezone.Canonical(in)
+		s.lookup("timezone.canonical", string(canon), ok, in)
+		res, ok := timezone.Resolve(in)
+		s.lookup("timezone.resolve", string(res.ID), ok, in)
+		s.add("timezone.is_alias", timezone.IsAlias(in), in)
+	}
+	for _, alias := range []string{
+		"Asia/Calcutta", "asia/calcutta", " US/Eastern ", "Europe/Kiev",
+		"America/Buenos_Aires", "Brazil/East", "Iceland", "W-SU",
+	} {
+		canon, ok := timezone.Canonical(alias)
+		s.lookup("timezone.canonical", string(canon), ok, alias)
+		res, ok := timezone.Resolve(alias)
+		s.lookup("timezone.resolve", string(res.ID), ok, alias)
+		s.add("timezone.is_alias", timezone.IsAlias(alias), alias)
+	}
+	for _, in := range []string{
+		"America/Sao_Paulo", "america/sao_paulo", " Europe/Kyiv ",
+		"Asia/Tokyo", "Asia/Calcutta", "UTC", "Mars/Olympus_Mons", "",
+	} {
+		aliases := timezone.Aliases(timezone.ID(in))
+		if aliases == nil {
+			aliases = []string{}
+		}
+		s.add("timezone.aliases", aliases, in)
+
+		countries := timezone.CountriesFor(timezone.ID(in))
+		out := make([]string, len(countries))
+		for i, cc := range countries {
+			out[i] = string(cc)
+		}
+		s.add("timezone.countries_for", out, in)
+	}
+	for _, in := range []string{"BR", "br", " US ", "CH", "XK", "xk", "BV", "HM", "ZZ", "", "ß", "ıN"} {
+		zones := timezone.ByCountry(choros.Alpha2(in))
+		ids := make([]string, len(zones))
+		for i, z := range zones {
+			ids[i] = string(z.ID)
+		}
+		s.add("timezone.by_country", ids, in)
+	}
+	for _, tc := range []struct {
+		name      string
+		territory string
+	}{
+		{"E. South America Standard Time", ""},
+		{" e. south america standard time ", ""},
+		{"Eastern Standard Time", ""},
+		{"Eastern Standard Time", "CA"},
+		{"eastern standard time", " ca "},
+		{"Eastern Standard Time", "ZZ"},
+		{"India Standard Time", ""},
+		{"Central Europe Standard Time", "CZ"},
+		{"UTC", ""},
+		{"utc", "BR"},
+		{"Not A Real Zone", ""},
+		{"", ""},
+	} {
+		var id timezone.ID
+		var ok bool
+		if tc.territory == "" {
+			id, ok = timezone.FromWindows(tc.name)
+			s.lookup("timezone.from_windows", string(id), ok, tc.name)
+		} else {
+			id, ok = timezone.FromWindows(tc.name, choros.Alpha2(tc.territory))
+			s.lookup("timezone.from_windows", string(id), ok, tc.name, tc.territory)
+		}
+	}
+	for _, in := range []string{
+		"America/Sao_Paulo", "america/new_york", "Asia/Calcutta", " Europe/Kiev ",
+		"UTC", "Etc/UTC", " etc/utc ", "Mars/Olympus_Mons", "",
+	} {
+		win, ok := timezone.ToWindows(timezone.ID(in))
+		s.lookup("timezone.to_windows", win, ok, in)
+	}
+	for _, coords := range []choros.Coordinates{
+		{Latitude: -23.5505, Longitude: -46.6333}, // São Paulo
+		{Latitude: 35.6762, Longitude: 139.6503},  // Tokyo
+		{Latitude: 40.7128, Longitude: -74.0060},  // New York
+		{Latitude: 51.5074, Longitude: -0.1278},   // London
+		{Latitude: 0, Longitude: 0},               // Gulf of Guinea
+		{Latitude: 91, Longitude: 0},              // Invalid lat
+		{Latitude: -91, Longitude: 0},             // Invalid lat
+		{Latitude: 0, Longitude: 181},             // Invalid lon
+		{Latitude: 0, Longitude: -181},            // Invalid lon
+	} {
+		z, _ := timezone.Nearest(coords)
+		s.lookup("timezone.nearest", string(z.ID), z.ID != "", coords.Latitude, coords.Longitude)
+	}
+}
