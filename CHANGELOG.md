@@ -5,6 +5,11 @@ This project uses CalVer tags (`v1.YYYYMMDD.N`).
 
 ## [Unreleased]
 
+## [v1.20261229.2] - 2026-12-29
+
+### Added
+- `names.json` and 89 conformance cases for seven `names.*` lookups in `choros-data-<tag>.tar.gz`. The export includes localized country, region, currency and timezone city names, currency symbols, country endonyms and locale fallback tables.
+
 ## [v1.20261229.1] - 2026-12-29
 
 ### Added
