@@ -5,6 +5,11 @@ This project uses CalVer tags (`v1.YYYYMMDD.N`).
 
 ## [Unreleased]
 
+## [v1.20261229.4] - 2026-12-29
+
+### Added
+- `groups.json`, `locales.json`, extended `names.json` (`groups`, `languages`, `scripts`, `native_languages`), and 390 conformance cases across 23 functions (`group.*`, `locale.*`, `names.{group,language,script,native_language}`, and `search.{languages,scripts,groups}`) in `choros-data-<tag>.tar.gz`. The Go API is unchanged.
+
 ## [v1.20261229.3] - 2026-12-29
 
 ### Added
