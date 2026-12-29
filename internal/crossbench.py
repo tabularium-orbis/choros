@@ -1,0 +1,1485 @@
+#!/usr/bin/env python3
+"""Cross-language footprint and lookup benchmark for choros (Go, Rust, Python).
+
+Runs strictly out-of-tree in a temporary directory so sibling checkouts of
+choros-rs and choros-py remain completely untouched (no target/ locks, no .pyc
+files). Defaults to the shared base catalog suite (country, currency,
+subdivision, plus the full non-holiday conformance batch); holidays are staged
+behind --suite holidays / --suite all and automatically skip languages that have
+not implemented holiday calendars yet.
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+from dataclasses import dataclass
+import io
+import json
+import os
+from pathlib import Path
+import re
+from statistics import median
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+
+MODULE_DECL = re.compile(r"^module\s+(\S+)\s*$", re.M)
+
+
+@dataclass(frozen=True)
+class Case:
+    name: str
+    suite: str
+    warm_iters: int
+    arg1: str
+    arg2: str
+    go_expr: str
+    rs_expr: str
+    py_expr: str
+
+
+BASE_CASES: tuple[Case, ...] = (
+    Case(
+        name="country.by_alpha2",
+        suite="base",
+        warm_iters=50_000,
+        arg1="br",
+        arg2="",
+        go_expr='c, ok := choros.ByAlpha2(choros.Alpha2(a)); return ok && c.Alpha2 == "BR"',
+        rs_expr='matches!(choros::country::by_alpha2(a), Some(c) if c.alpha2 == "BR")',
+        py_expr='(c := country.by_alpha2(a)) is not None and c.alpha2 == "BR"',
+    ),
+    Case(
+        name="country.by_alpha3",
+        suite="base",
+        warm_iters=50_000,
+        arg1="jpn",
+        arg2="",
+        go_expr='c, ok := choros.ByAlpha3(choros.Alpha3(a)); return ok && c.Alpha2 == "JP"',
+        rs_expr='matches!(choros::country::by_alpha3(a), Some(c) if c.alpha2 == "JP")',
+        py_expr='(c := country.by_alpha3(a)) is not None and c.alpha2 == "JP"',
+    ),
+    Case(
+        name="country.by_numeric",
+        suite="base",
+        warm_iters=50_000,
+        arg1="076",
+        arg2="",
+        go_expr='c, ok := choros.ByNumeric(choros.Numeric(a)); return ok && c.Alpha2 == "BR"',
+        rs_expr='matches!(choros::country::by_numeric(a), Some(c) if c.alpha2 == "BR")',
+        py_expr='(c := country.by_numeric(a)) is not None and c.alpha2 == "BR"',
+    ),
+    Case(
+        name="country.by_name.ascii",
+        suite="base",
+        warm_iters=5_000,
+        arg1="Czech Republic",
+        arg2="",
+        go_expr='c, ok := choros.ByName(a); return ok && c.Alpha2 == "CZ"',
+        rs_expr='matches!(choros::country::by_name(a), Some(c) if c.alpha2 == "CZ")',
+        py_expr='(c := country.by_name(a)) is not None and c.alpha2 == "CZ"',
+    ),
+    Case(
+        name="country.by_name.folded",
+        suite="base",
+        warm_iters=5_000,
+        arg1="Côte d’Ivoire",
+        arg2="",
+        go_expr='c, ok := choros.ByName(a); return ok && c.Alpha2 == "CI"',
+        rs_expr='matches!(choros::country::by_name(a), Some(c) if c.alpha2 == "CI")',
+        py_expr='(c := country.by_name(a)) is not None and c.alpha2 == "CI"',
+    ),
+    Case(
+        name="country.miss",
+        suite="base",
+        warm_iters=50_000,
+        arg1="ZZ",
+        arg2="",
+        go_expr="_, ok := choros.ByAlpha2(choros.Alpha2(a)); return !ok",
+        rs_expr="choros::country::by_alpha2(a).is_none()",
+        py_expr="country.by_alpha2(a) is None",
+    ),
+    Case(
+        name="currency.by_code",
+        suite="base",
+        warm_iters=50_000,
+        arg1="brl",
+        arg2="",
+        go_expr='c, ok := currency.ByCode(currency.Code(a)); return ok && c.Code == "BRL"',
+        rs_expr='matches!(choros::currency::by_code(a), Some(c) if c.code == "BRL")',
+        py_expr='(c := currency.by_code(a)) is not None and c.code == "BRL"',
+    ),
+    Case(
+        name="currency.by_numeric",
+        suite="base",
+        warm_iters=50_000,
+        arg1="986",
+        arg2="",
+        go_expr='c, ok := currency.ByNumeric(a); return ok && c.Code == "BRL"',
+        rs_expr='matches!(choros::currency::by_numeric(a), Some(c) if c.code == "BRL")',
+        py_expr='(c := currency.by_numeric(a)) is not None and c.code == "BRL"',
+    ),
+    Case(
+        name="currency.by_name",
+        suite="base",
+        warm_iters=5_000,
+        arg1="Bolívar Soberano",
+        arg2="",
+        go_expr='c, ok := currency.ByName(a); return ok && c.Code == "VES"',
+        rs_expr='matches!(choros::currency::by_name(a), Some(c) if c.code == "VES")',
+        py_expr='(c := currency.by_name(a)) is not None and c.code == "VES"',
+    ),
+    Case(
+        name="subdivision.by_code",
+        suite="base",
+        warm_iters=50_000,
+        arg1="br-sp",
+        arg2="",
+        go_expr='s, ok := subdivision.ByCode(subdivision.Code(a)); return ok && s.Code == "BR-SP"',
+        rs_expr='matches!(choros::subdivision::by_code(a), Some(s) if s.code == "BR-SP")',
+        py_expr='(s := subdivision.by_code(a)) is not None and s.code == "BR-SP"',
+    ),
+    Case(
+        name="subdivision.by_country",
+        suite="base",
+        warm_iters=20_000,
+        arg1="BR",
+        arg2="",
+        go_expr="return len(subdivision.ByCountry(choros.Alpha2(a))) == 27",
+        rs_expr="choros::subdivision::by_country(a).len() == 27",
+        py_expr="len(subdivision.by_country(a)) == 27",
+    ),
+    Case(
+        name="subdivision.by_name.exact",
+        suite="base",
+        warm_iters=10_000,
+        arg1="BR",
+        arg2="Sao Paulo",
+        go_expr='s, ok := subdivision.ByName(choros.Alpha2(a), b); return ok && s.Code == "BR-SP"',
+        rs_expr='matches!(choros::subdivision::by_name(a, b), Some(s) if s.code == "BR-SP")',
+        py_expr='(s := subdivision.by_name(a, b)) is not None and s.code == "BR-SP"',
+    ),
+    Case(
+        name="subdivision.by_name.partial",
+        suite="base",
+        warm_iters=5_000,
+        arg1="ES",
+        arg2="Cataluña",
+        go_expr='s, ok := subdivision.ByName(choros.Alpha2(a), b); return ok && s.Code == "ES-CT"',
+        rs_expr='matches!(choros::subdivision::by_name(a, b), Some(s) if s.code == "ES-CT")',
+        py_expr='(s := subdivision.by_name(a, b)) is not None and s.code == "ES-CT"',
+    ),
+    Case(
+        name="subdivision.top_level",
+        suite="base",
+        warm_iters=10_000,
+        arg1="ES",
+        arg2="",
+        go_expr="return len(subdivision.TopLevel(choros.Alpha2(a))) > 0",
+        rs_expr="choros::subdivision::top_level(a).count() > 0",
+        py_expr="len(subdivision.top_level(a)) > 0",
+    ),
+    Case(
+        name="subdivision.children",
+        suite="base",
+        warm_iters=20_000,
+        arg1="ES-CT",
+        arg2="",
+        go_expr="return len(subdivision.Children(subdivision.Code(a))) == 4",
+        rs_expr="choros::subdivision::children(a).count() == 4",
+        py_expr="len(subdivision.children(a)) == 4",
+    ),
+    Case(
+        name="subdivision.by_category",
+        suite="base",
+        warm_iters=10_000,
+        arg1="US",
+        arg2="state",
+        go_expr="return len(subdivision.ByCategory(choros.Alpha2(a), b)) == 50",
+        rs_expr="choros::subdivision::by_category(a, b).count() == 50",
+        py_expr="len(subdivision.by_category(a, b)) == 50",
+    ),
+    Case(
+        name="conformance.base",
+        suite="base",
+        warm_iters=250,
+        arg1="",
+        arg2="",
+        go_expr="return runConformance()",
+        rs_expr="run_conformance()",
+        py_expr="run_conformance()",
+    ),
+)
+
+# Staged Phase 2 cases: active on Go today, and ready for choros-rs / choros-py
+# once their holidays modules land.
+HOLIDAY_CASES: tuple[Case, ...] = (
+    Case(
+        name="holidays.is_holiday",
+        suite="holidays",
+        warm_iters=20_000,
+        arg1="BR",
+        arg2="2026-01-01",
+        go_expr="cal := holidays.ForCountry(choros.Alpha2(a)); return cal.IsHoliday(parseDay(b))",
+        rs_expr="false",
+        py_expr="False",
+    ),
+    Case(
+        name="holidays.is_business_day",
+        suite="holidays",
+        warm_iters=20_000,
+        arg1="BR",
+        arg2="2026-04-21",
+        go_expr="cal := holidays.ForCountry(choros.Alpha2(a)); got, err := cal.IsBusinessDay(parseDay(b)); return err == nil && !got",
+        rs_expr="false",
+        py_expr="False",
+    ),
+    Case(
+        name="holidays.business_days_between",
+        suite="holidays",
+        warm_iters=5_000,
+        arg1="2026-01-01",
+        arg2="2027-01-01",
+        go_expr='cal := holidays.ForCountry("BR"); n, err := cal.BusinessDaysBetween(parseDay(a), parseDay(b)); return err == nil && n > 240',
+        rs_expr="false",
+        py_expr="False",
+    ),
+    Case(
+        name="holidays.add_business_days",
+        suite="holidays",
+        warm_iters=5_000,
+        arg1="US",
+        arg2="2026-06-15",
+        go_expr="cal := holidays.ForCountry(choros.Alpha2(a)); d, err := cal.AddBusinessDays(parseDay(b), 30); return err == nil && !d.IsZero()",
+        rs_expr="false",
+        py_expr="False",
+    ),
+    Case(
+        name="holidays.next_holiday",
+        suite="holidays",
+        warm_iters=10_000,
+        arg1="DE-BY",
+        arg2="2026-06-15",
+        go_expr="cal := holidays.ForSubdivision(subdivision.Code(a)); _, found := cal.NextHoliday(parseDay(b)); return found",
+        rs_expr="false",
+        py_expr="False",
+    ),
+)
+
+CONFORMANCE_OPS: dict[str, int] = {
+    "country.by_alpha2": 0,
+    "country.by_alpha3": 1,
+    "country.by_numeric": 2,
+    "country.by_name": 3,
+    "currency.by_code": 4,
+    "currency.by_numeric": 5,
+    "currency.by_name": 6,
+    "subdivision.by_code": 7,
+    "subdivision.by_name": 8,
+    "subdivision.by_country": 9,
+    "subdivision.top_level": 10,
+    "subdivision.children": 11,
+    "subdivision.by_category": 12,
+}
+
+FOOTPRINT_CONSUMERS = ("baseline", "country", "currency", "subdivision", "base_all")
+
+FOOTPRINT_COLUMNS = (
+    "lang",
+    "consumer",
+    "artifact_B",
+    "delta_B",
+    "init_us",
+    "init_B",
+)
+
+BENCH_COLUMNS = (
+    "lang",
+    "case",
+    "suite",
+    "cold_ns",
+    "cold_B",
+    "cold_allocs",
+    "warm_ns",
+    "warm_B",
+    "warm_allocs",
+)
+
+
+def select_cases(suite: str) -> list[Case]:
+    if suite == "base":
+        return list(BASE_CASES)
+    if suite == "holidays":
+        return list(HOLIDAY_CASES)
+    if suite == "all":
+        return [*BASE_CASES, *HOLIDAY_CASES]
+    raise ValueError(f"unknown suite: {suite}")
+
+
+def go_module_path(go_root: Path) -> str:
+    go_mod = go_root / "go.mod"
+    match = MODULE_DECL.search(go_mod.read_text(encoding="utf-8"))
+    if not match:
+        raise ValueError(f"module declaration not found in {go_mod}")
+    return match.group(1)
+
+
+def encode_base_conformance(cases: list[dict]) -> list[tuple[int, str, str, str, int]]:
+    """Convert non-holiday conformance.json rows into compact static tuples.
+
+    Returns (op_id, arg1, arg2, want_code, want_len) where scalar ops use
+    want_len = -1 for null / 0 for hit, and list ops check len == want_len.
+    """
+    rows: list[tuple[int, str, str, str, int]] = []
+    for entry in cases:
+        fn = entry["function"]
+        if fn.startswith("holidays."):
+            continue
+        if fn not in CONFORMANCE_OPS:
+            raise ValueError(f"unsupported conformance function: {fn}")
+        op = CONFORMANCE_OPS[fn]
+        args = entry["args"]
+        arg1 = str(args[0])
+        arg2 = str(args[1]) if len(args) > 1 else ""
+        want = entry["want"]
+        if op <= 8:
+            if want is None:
+                rows.append((op, arg1, arg2, "", -1))
+            else:
+                rows.append((op, arg1, arg2, str(want), 0))
+        else:
+            if not isinstance(want, list):
+                raise ValueError(f"expected list want for {fn}, got {want!r}")
+            rows.append((op, arg1, arg2, "", len(want)))
+    if not rows:
+        raise ValueError("no base conformance cases found")
+    return rows
+
+
+def load_base_conformance(
+    go_root: Path,
+    rs_root: Path | None,
+    py_root: Path | None,
+    temp_dir: Path,
+) -> list[tuple[int, str, str, str, int]]:
+    for candidate_root in (py_root, rs_root):
+        if candidate_root is not None:
+            path = candidate_root / "data" / "conformance.json"
+            if path.is_file():
+                return encode_base_conformance(json.loads(path.read_text(encoding="utf-8")))
+    export_out = temp_dir / "export"
+    subprocess.run(
+        ["go", "run", "./internal/export", "-version", "v1.00000000.0", "-out", str(export_out)],
+        cwd=go_root,
+        check=True,
+        capture_output=True,
+    )
+    archive = export_out / "choros-data-v1.00000000.0.tar.gz"
+    subprocess.run(["tar", "-xzf", str(archive), "-C", str(export_out)], check=True)
+    generated = export_out / "choros-data-v1.00000000.0" / "conformance.json"
+    return encode_base_conformance(json.loads(generated.read_text(encoding="utf-8")))
+
+
+def _go_str(value: str) -> str:
+    return json.dumps(value, ensure_ascii=False)
+
+
+def _rs_str(value: str) -> str:
+    escaped = (
+        value.replace("\\", "\\\\")
+        .replace('"', '\\"')
+        .replace("\n", "\\n")
+        .replace("\r", "\\r")
+        .replace("\t", "\\t")
+        .replace("\0", "\\0")
+    )
+    return f'"{escaped}"'
+
+
+def measure_go(
+    go_root: Path,
+    cases: list[Case],
+    conformance_rows: list[tuple[int, str, str, str, int]],
+    trials: int,
+    temp_dir: Path,
+) -> tuple[list[dict], list[dict]]:
+    mod = go_module_path(go_root)
+    work = temp_dir / "go"
+    work.mkdir(parents=True, exist_ok=True)
+    env = dict(os.environ, GOMAXPROCS="1", CGO_ENABLED="0")
+    init_re = re.compile(
+        r"^init " + re.escape(mod) + r"(?:/\S+)? @\S+ ms, ([0-9.]+) ms clock, (\d+) bytes",
+        re.M,
+    )
+
+    consumer_bodies = {
+        "baseline": ("", "return true"),
+        "country": (f'import "{mod}"\n', '_, ok := choros.ByAlpha2("BR"); return ok'),
+        "currency": (f'import "{mod}/currency"\n', '_, ok := currency.ByCode("BRL"); return ok'),
+        "subdivision": (
+            f'import "{mod}/subdivision"\n',
+            '_, ok := subdivision.ByCode("BR-SP"); return ok',
+        ),
+        "base_all": (
+            f'import (\n\t"{mod}"\n\t"{mod}/currency"\n\t"{mod}/subdivision"\n)\n',
+            '_, ok1 := choros.ByAlpha2("BR"); _, ok2 := currency.ByCode("BRL"); '
+            '_, ok3 := subdivision.ByCode("BR-SP"); return ok1 && ok2 && ok3',
+        ),
+    }
+
+    footprints: list[dict] = []
+    baseline_size = 0
+    for consumer in FOOTPRINT_CONSUMERS:
+        imports, body = consumer_bodies[consumer]
+        src = work / f"fp_{consumer}.go"
+        exe = work / f"fp_{consumer}"
+        src.write_text(
+            f"package main\n{imports}"
+            f'func run() bool {{ {body} }}\n'
+            f'func main() {{ if !run() {{ panic("miss") }} }}\n',
+            encoding="utf-8",
+        )
+        subprocess.run(
+            ["go", "build", "-trimpath", "-ldflags=-s -w", "-o", str(exe), str(src)],
+            cwd=go_root,
+            env=env,
+            check=True,
+        )
+        size = exe.stat().st_size
+        if consumer == "baseline":
+            baseline_size = size
+        inits: list[tuple[int, int]] = []
+        for _ in range(trials):
+            proc = subprocess.run(
+                [str(exe)],
+                env=dict(env, GODEBUG="inittrace=1"),
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            matches = init_re.findall(proc.stderr)
+            inits.append(
+                (
+                    round(sum(float(ms) for ms, _ in matches) * 1000),
+                    sum(int(b) for _, b in matches),
+                )
+            )
+        med_us, med_b = (int(median(col)) for col in zip(*inits))
+        footprints.append(
+            {
+                "lang": "go",
+                "consumer": consumer,
+                "artifact_B": size,
+                "delta_B": size - baseline_size,
+                "init_us": med_us,
+                "init_B": med_b,
+            }
+        )
+
+    need_holidays = any(c.suite == "holidays" for c in cases)
+    need_conformance = any(c.name == "conformance.base" for c in cases)
+    imports = [
+        '"fmt"',
+        '"os"',
+        '"runtime"',
+        '"strconv"',
+        '"time"',
+        f'"{mod}"',
+        f'"{mod}/currency"',
+        f'"{mod}/subdivision"',
+    ]
+    if need_holidays:
+        imports.append(f'"{mod}/holidays"')
+
+    conf_lines = ["func runConformance() bool { return true }"]
+    if need_conformance:
+        entries = ",\n\t".join(
+            f"{{{op}, {_go_str(a1)}, {_go_str(a2)}, {_go_str(wc)}, {wl}}}"
+            for op, a1, a2, wc, wl in conformance_rows
+        )
+        conf_lines = [
+            "type confRow struct { op int; a, b, want string; wantLen int }",
+            f"var confTable = []confRow{{\n\t{entries},\n}}",
+            """func runConformance() bool {
+	for i := range confTable {
+		r := &confTable[i]
+		switch r.op {
+		case 0:
+			c, ok := choros.ByAlpha2(choros.Alpha2(r.a))
+			if (r.wantLen < 0 && ok) || (r.wantLen == 0 && (!ok || string(c.Alpha2) != r.want)) { return false }
+		case 1:
+			c, ok := choros.ByAlpha3(choros.Alpha3(r.a))
+			if (r.wantLen < 0 && ok) || (r.wantLen == 0 && (!ok || string(c.Alpha2) != r.want)) { return false }
+		case 2:
+			c, ok := choros.ByNumeric(choros.Numeric(r.a))
+			if (r.wantLen < 0 && ok) || (r.wantLen == 0 && (!ok || string(c.Alpha2) != r.want)) { return false }
+		case 3:
+			c, ok := choros.ByName(r.a)
+			if (r.wantLen < 0 && ok) || (r.wantLen == 0 && (!ok || string(c.Alpha2) != r.want)) { return false }
+		case 4:
+			c, ok := currency.ByCode(currency.Code(r.a))
+			if (r.wantLen < 0 && ok) || (r.wantLen == 0 && (!ok || string(c.Code) != r.want)) { return false }
+		case 5:
+			c, ok := currency.ByNumeric(r.a)
+			if (r.wantLen < 0 && ok) || (r.wantLen == 0 && (!ok || string(c.Code) != r.want)) { return false }
+		case 6:
+			c, ok := currency.ByName(r.a)
+			if (r.wantLen < 0 && ok) || (r.wantLen == 0 && (!ok || string(c.Code) != r.want)) { return false }
+		case 7:
+			s, ok := subdivision.ByCode(subdivision.Code(r.a))
+			if (r.wantLen < 0 && ok) || (r.wantLen == 0 && (!ok || string(s.Code) != r.want)) { return false }
+		case 8:
+			s, ok := subdivision.ByName(choros.Alpha2(r.a), r.b)
+			if (r.wantLen < 0 && ok) || (r.wantLen == 0 && (!ok || string(s.Code) != r.want)) { return false }
+		case 9:
+			if len(subdivision.ByCountry(choros.Alpha2(r.a))) != r.wantLen { return false }
+		case 10:
+			if len(subdivision.TopLevel(choros.Alpha2(r.a))) != r.wantLen { return false }
+		case 11:
+			if len(subdivision.Children(subdivision.Code(r.a))) != r.wantLen { return false }
+		case 12:
+			if len(subdivision.ByCategory(choros.Alpha2(r.a), r.b)) != r.wantLen { return false }
+		}
+	}
+	return true
+}""",
+        ]
+
+    helper_lines = []
+    if need_holidays:
+        helper_lines.append(
+            """func parseDay(s string) time.Time {
+	t, err := time.Parse(time.DateOnly, s)
+	if err != nil { panic(err) }
+	return t
+}"""
+        )
+
+    switch_arms = []
+    for c in cases:
+        switch_arms.append(
+            f'\tcase {_go_str(c.name)}:\n'
+            f"\t\ta, b := sinkStr({_go_str(c.arg1)}), sinkStr({_go_str(c.arg2)})\n"
+            f"\t\t_, _ = a, b\n"
+            f"\t\t{c.go_expr}"
+        )
+
+    bench_src = work / "bench.go"
+    bench_exe = work / "bench"
+    import_block = "\n\t".join(imports)
+    switch_block = "\n".join(switch_arms)
+    helpers_block = "\n".join([*helper_lines, *conf_lines])
+    bench_src.write_text(
+        f"""package main
+
+import (
+	{import_block}
+)
+
+var Sink bool
+var StrGate int
+
+//go:noinline
+func sinkStr(s string) string {{
+	if StrGate != 0 {{
+		return s + ""
+	}}
+	return s
+}}
+
+{helpers_block}
+
+//go:noinline
+func dispatch(name string) bool {{
+	switch name {{
+{switch_block}
+	default:
+		panic("unknown case: " + name)
+	}}
+}}
+
+func main() {{
+	name := os.Args[1]
+	n, err := strconv.Atoi(os.Args[2])
+	if err != nil || n <= 0 {{
+		panic("bad iterations")
+	}}
+	// Ensure packages remain referenced even when a suite subset runs.
+	_ = time.UTC
+	_ = choros.BR
+	_ = currency.Code("BRL")
+	_ = subdivision.Code("BR-SP")
+
+	var start, first, live, end runtime.MemStats
+	runtime.GC()
+	runtime.ReadMemStats(&start)
+	t0 := time.Now()
+	ok := dispatch(name)
+	cold := time.Since(t0)
+	runtime.ReadMemStats(&first)
+	if !ok {{
+		panic("case failed: " + name)
+	}}
+	Sink = ok
+
+	runtime.GC()
+	runtime.ReadMemStats(&live)
+	t1 := time.Now()
+	for range n {{
+		ok = dispatch(name)
+		if !ok {{
+			panic("warm case failed: " + name)
+		}}
+		Sink = ok
+	}}
+	warm := time.Since(t1)
+	runtime.ReadMemStats(&end)
+
+	fmt.Printf("%d %d %d %d %d %d\\n",
+		cold.Nanoseconds(),
+		first.TotalAlloc-start.TotalAlloc,
+		first.Mallocs-start.Mallocs,
+		warm.Nanoseconds()/int64(n),
+		(end.TotalAlloc-live.TotalAlloc)/uint64(n),
+		(end.Mallocs-live.Mallocs)/uint64(n),
+	)
+}}
+""",
+        encoding="utf-8",
+    )
+    subprocess.run(
+        ["go", "build", "-trimpath", "-ldflags=-s -w", "-o", str(bench_exe), str(bench_src)],
+        cwd=go_root,
+        env=env,
+        check=True,
+    )
+
+    results: list[dict] = []
+    for c in cases:
+        runs = [
+            list(
+                map(
+                    int,
+                    subprocess.check_output(
+                        [str(bench_exe), c.name, str(c.warm_iters)],
+                        env=env,
+                    ).split(),
+                )
+            )
+            for _ in range(trials)
+        ]
+        cold_ns, cold_b, cold_allocs, warm_ns, warm_b, warm_allocs = (
+            int(median(col)) for col in zip(*runs)
+        )
+        results.append(
+            {
+                "lang": "go",
+                "case": c.name,
+                "suite": c.suite,
+                "cold_ns": cold_ns,
+                "cold_B": cold_b,
+                "cold_allocs": cold_allocs,
+                "warm_ns": warm_ns,
+                "warm_B": warm_b,
+                "warm_allocs": warm_allocs,
+            }
+        )
+    return footprints, results
+
+
+def measure_rust(
+    rs_root: Path,
+    cases: list[Case],
+    conformance_rows: list[tuple[int, str, str, str, int]],
+    trials: int,
+    temp_dir: Path,
+) -> tuple[list[dict], list[dict]]:
+    work = temp_dir / "rs"
+    work.mkdir(parents=True, exist_ok=True)
+    lib_src = rs_root / "src" / "lib.rs"
+    rlib = work / "libchoros.rlib"
+
+    # Compile choros-rs directly into temp_dir with rustc so choros-rs/target
+    # is never touched or locked.
+    subprocess.run(
+        [
+            "rustc",
+            "--edition=2024",
+            "--crate-name=choros",
+            "--crate-type=rlib",
+            "-C",
+            "opt-level=3",
+            "-C",
+            "codegen-units=1",
+            "-o",
+            str(rlib),
+            str(lib_src),
+        ],
+        check=True,
+    )
+
+    consumer_bodies = {
+        "baseline": ("false", "std::hint::black_box(true)"),
+        "country": (
+            "true",
+            'choros::country::by_alpha2(std::hint::black_box("BR")).is_some()',
+        ),
+        "currency": (
+            "true",
+            'choros::currency::by_code(std::hint::black_box("BRL")).is_some()',
+        ),
+        "subdivision": (
+            "true",
+            'choros::subdivision::by_code(std::hint::black_box("BR-SP")).is_some()',
+        ),
+        "base_all": (
+            "true",
+            'choros::country::by_alpha2(std::hint::black_box("BR")).is_some() && '
+            'choros::currency::by_code(std::hint::black_box("BRL")).is_some() && '
+            'choros::subdivision::by_code(std::hint::black_box("BR-SP")).is_some()',
+        ),
+    }
+
+    footprints: list[dict] = []
+    baseline_size = 0
+    for consumer in FOOTPRINT_CONSUMERS:
+        needs_extern, expr = consumer_bodies[consumer]
+        src = work / f"fp_{consumer}.rs"
+        exe = work / f"fp_{consumer}"
+        extern_decl = "extern crate choros;\n" if needs_extern == "true" else ""
+        src.write_text(
+            f"{extern_decl}fn main() {{ assert!({expr}); }}\n",
+            encoding="utf-8",
+        )
+        cmd = [
+            "rustc",
+            "--edition=2024",
+            "-C",
+            "opt-level=3",
+            "-C",
+            "codegen-units=1",
+            "-C",
+            "strip=symbols",
+            "-o",
+            str(exe),
+            str(src),
+        ]
+        if needs_extern == "true":
+            cmd.extend(["--extern", f"choros={rlib}"])
+        subprocess.run(cmd, check=True)
+        size = exe.stat().st_size
+        if consumer == "baseline":
+            baseline_size = size
+        # Static &'static slices reside in .rodata with 0 dynamic init work/heap.
+        footprints.append(
+            {
+                "lang": "rust",
+                "consumer": consumer,
+                "artifact_B": size,
+                "delta_B": size - baseline_size,
+                "init_us": 0,
+                "init_B": 0,
+            }
+        )
+
+    has_holidays = (rs_root / "src" / "holidays.rs").is_file()
+    supported_cases = [c for c in cases if c.suite != "holidays" or has_holidays]
+    if not supported_cases:
+        return footprints, []
+
+    need_conformance = any(c.name == "conformance.base" for c in supported_cases)
+    conf_code = "fn run_conformance() -> bool { true }"
+    if need_conformance:
+        entries = ",\n    ".join(
+            f"({op}u8, {_rs_str(a1)}, {_rs_str(a2)}, {_rs_str(wc)}, {wl}isize)"
+            for op, a1, a2, wc, wl in conformance_rows
+        )
+        conf_code = f"""static CONF_TABLE: &[(u8, &str, &str, &str, isize)] = &[
+    {entries},
+];
+
+#[inline(never)]
+fn run_conformance() -> bool {{
+    for &(op, a, b, want, want_len) in std::hint::black_box(CONF_TABLE) {{
+        let ok = match op {{
+            0 => match choros::country::by_alpha2(a) {{
+                None => want_len < 0,
+                Some(c) => want_len == 0 && c.alpha2 == want,
+            }},
+            1 => match choros::country::by_alpha3(a) {{
+                None => want_len < 0,
+                Some(c) => want_len == 0 && c.alpha2 == want,
+            }},
+            2 => match choros::country::by_numeric(a) {{
+                None => want_len < 0,
+                Some(c) => want_len == 0 && c.alpha2 == want,
+            }},
+            3 => match choros::country::by_name(a) {{
+                None => want_len < 0,
+                Some(c) => want_len == 0 && c.alpha2 == want,
+            }},
+            4 => match choros::currency::by_code(a) {{
+                None => want_len < 0,
+                Some(c) => want_len == 0 && c.code == want,
+            }},
+            5 => match choros::currency::by_numeric(a) {{
+                None => want_len < 0,
+                Some(c) => want_len == 0 && c.code == want,
+            }},
+            6 => match choros::currency::by_name(a) {{
+                None => want_len < 0,
+                Some(c) => want_len == 0 && c.code == want,
+            }},
+            7 => match choros::subdivision::by_code(a) {{
+                None => want_len < 0,
+                Some(s) => want_len == 0 && s.code == want,
+            }},
+            8 => match choros::subdivision::by_name(a, b) {{
+                None => want_len < 0,
+                Some(s) => want_len == 0 && s.code == want,
+            }},
+            9 => choros::subdivision::by_country(a).len() == want_len as usize,
+            10 => choros::subdivision::top_level(a).count() == want_len as usize,
+            11 => choros::subdivision::children(a).count() == want_len as usize,
+            12 => choros::subdivision::by_category(a, b).count() == want_len as usize,
+            _ => false,
+        }};
+        if !ok {{
+            return false;
+        }}
+    }}
+    true
+}}"""
+
+    arms = []
+    for c in supported_cases:
+        arms.append(
+            f"        {_rs_str(c.name)} => {{\n"
+            f"            let a = std::hint::black_box({_rs_str(c.arg1)});\n"
+            f"            let b = std::hint::black_box({_rs_str(c.arg2)});\n"
+            f"            let _ = (a, b);\n"
+            f"            {c.rs_expr}\n"
+            f"        }}"
+        )
+    arms_block = "\n".join(arms)
+
+    bench_src = work / "bench.rs"
+    bench_exe = work / "bench"
+    bench_src.write_text(
+        f"""extern crate choros;
+
+use std::alloc::{{GlobalAlloc, Layout, System}};
+use std::sync::atomic::{{AtomicU64, Ordering::Relaxed}};
+use std::time::Instant;
+
+struct CountingAlloc;
+
+static ALLOC_BYTES: AtomicU64 = AtomicU64::new(0);
+static ALLOC_COUNT: AtomicU64 = AtomicU64::new(0);
+
+unsafe impl GlobalAlloc for CountingAlloc {{
+    unsafe fn alloc(&self, layout: Layout) -> *mut u8 {{
+        let ptr = unsafe {{ System.alloc(layout) }};
+        if !ptr.is_null() {{
+            ALLOC_BYTES.fetch_add(layout.size() as u64, Relaxed);
+            ALLOC_COUNT.fetch_add(1, Relaxed);
+        }}
+        ptr
+    }}
+    unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 {{
+        let ptr = unsafe {{ System.alloc_zeroed(layout) }};
+        if !ptr.is_null() {{
+            ALLOC_BYTES.fetch_add(layout.size() as u64, Relaxed);
+            ALLOC_COUNT.fetch_add(1, Relaxed);
+        }}
+        ptr
+    }}
+    unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {{
+        unsafe {{ System.dealloc(ptr, layout) }};
+    }}
+    unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {{
+        let out = unsafe {{ System.realloc(ptr, layout, new_size) }};
+        if !out.is_null() && new_size > layout.size() {{
+            ALLOC_BYTES.fetch_add((new_size - layout.size()) as u64, Relaxed);
+            ALLOC_COUNT.fetch_add(1, Relaxed);
+        }}
+        out
+    }}
+}}
+
+#[global_allocator]
+static GLOBAL: CountingAlloc = CountingAlloc;
+
+fn snap() -> (u64, u64) {{
+    (ALLOC_BYTES.load(Relaxed), ALLOC_COUNT.load(Relaxed))
+}}
+
+{conf_code}
+
+#[inline(never)]
+fn dispatch(name: &str) -> bool {{
+    match name {{
+{arms_block}
+        _ => panic!("unknown case"),
+    }}
+}}
+
+fn main() {{
+    let mut args = std::env::args().skip(1);
+    let name = args.next().expect("case");
+    let n: u64 = args.next().expect("iters").parse().expect("u64");
+
+    let (b0, c0) = snap();
+    let t0 = Instant::now();
+    let ok = std::hint::black_box(dispatch(&name));
+    let cold_ns = t0.elapsed().as_nanos() as u64;
+    let (b1, c1) = snap();
+    assert!(ok, "cold case failed");
+
+    let (b2, c2) = snap();
+    let t1 = Instant::now();
+    for _ in 0..n {{
+        let ok = std::hint::black_box(dispatch(&name));
+        assert!(ok, "warm case failed");
+    }}
+    let warm_ns = (t1.elapsed().as_nanos() as u64) / n;
+    let (b3, c3) = snap();
+
+    println!(
+        "{{}} {{}} {{}} {{}} {{}} {{}}",
+        cold_ns,
+        b1 - b0,
+        c1 - c0,
+        warm_ns,
+        (b3 - b2) / n,
+        (c3 - c2) / n,
+    );
+}}
+""",
+        encoding="utf-8",
+    )
+    subprocess.run(
+        [
+            "rustc",
+            "--edition=2024",
+            "-C",
+            "opt-level=3",
+            "-C",
+            "codegen-units=1",
+            "-C",
+            "strip=symbols",
+            "--extern",
+            f"choros={rlib}",
+            "-o",
+            str(bench_exe),
+            str(bench_src),
+        ],
+        check=True,
+    )
+
+    results: list[dict] = []
+    for c in supported_cases:
+        runs = [
+            list(
+                map(
+                    int,
+                    subprocess.check_output([str(bench_exe), c.name, str(c.warm_iters)]).split(),
+                )
+            )
+            for _ in range(trials)
+        ]
+        cold_ns, cold_b, cold_allocs, warm_ns, warm_b, warm_allocs = (
+            int(median(col)) for col in zip(*runs)
+        )
+        results.append(
+            {
+                "lang": "rust",
+                "case": c.name,
+                "suite": c.suite,
+                "cold_ns": cold_ns,
+                "cold_B": cold_b,
+                "cold_allocs": cold_allocs,
+                "warm_ns": warm_ns,
+                "warm_B": warm_b,
+                "warm_allocs": warm_allocs,
+            }
+        )
+    return footprints, results
+
+
+def measure_python(
+    py_root: Path,
+    cases: list[Case],
+    conformance_rows: list[tuple[int, str, str, str, int]],
+    trials: int,
+    temp_dir: Path,
+) -> tuple[list[dict], list[dict]]:
+    work = temp_dir / "py"
+    work.mkdir(parents=True, exist_ok=True)
+    src_dir = py_root / "src"
+    pkg_dir = src_dir / "choros"
+    env = dict(os.environ, PYTHONPATH=str(src_dir), PYTHONDONTWRITEBYTECODE="1")
+
+    consumer_imports = {
+        "baseline": "",
+        "country": "import choros.country",
+        "currency": "import choros.currency",
+        "subdivision": "import choros.subdivision",
+        "base_all": "import choros.country, choros.currency, choros.subdivision",
+    }
+
+    footprints: list[dict] = []
+    for consumer in FOOTPRINT_CONSUMERS:
+        stmt = consumer_imports[consumer]
+        if not stmt:
+            footprints.append(
+                {
+                    "lang": "python",
+                    "consumer": consumer,
+                    "artifact_B": 0,
+                    "delta_B": 0,
+                    "init_us": 0,
+                    "init_B": 0,
+                }
+            )
+            continue
+        # Measure import wall time without tracemalloc overhead, and retained
+        # import heap bytes + loaded module source bytes in a separate pass.
+        time_code = (
+            "import time\n"
+            "t0 = time.perf_counter_ns()\n"
+            f"{stmt}\n"
+            "print(round((time.perf_counter_ns() - t0) / 1000))\n"
+        )
+        mem_code = (
+            "import gc, os, sys, tracemalloc\n"
+            "gc.collect()\n"
+            "tracemalloc.start()\n"
+            "b0, _ = tracemalloc.get_traced_memory()\n"
+            f"{stmt}\n"
+            "gc.collect()\n"
+            "b1, _ = tracemalloc.get_traced_memory()\n"
+            "loaded = sum(\n"
+            "    os.path.getsize(m.__file__)\n"
+            "    for k, m in sys.modules.items()\n"
+            "    if (k == 'choros' or k.startswith('choros.')) and getattr(m, '__file__', None)\n"
+            ")\n"
+            "print(loaded, max(0, b1 - b0))\n"
+        )
+        us_runs = [
+            int(
+                subprocess.check_output(
+                    [sys.executable, "-B", "-c", time_code],
+                    env=env,
+                ).strip()
+            )
+            for _ in range(trials)
+        ]
+        artifact_b, init_b = map(
+            int,
+            subprocess.check_output(
+                [sys.executable, "-B", "-c", mem_code],
+                env=env,
+            ).split(),
+        )
+        footprints.append(
+            {
+                "lang": "python",
+                "consumer": consumer,
+                "artifact_B": artifact_b,
+                "delta_B": artifact_b,
+                "init_us": int(median(us_runs)),
+                "init_B": init_b,
+            }
+        )
+
+    has_holidays = (pkg_dir / "holidays.py").is_file()
+    supported_cases = [c for c in cases if c.suite != "holidays" or has_holidays]
+    if not supported_cases:
+        return footprints, []
+
+    runner = work / "bench_runner.py"
+    case_table = {
+        c.name: (c.arg1, c.arg2, c.py_expr)
+        for c in supported_cases
+    }
+    cases_py = "\n".join(
+        f"    {name!r}: lambda a={a1!r}, b={a2!r}: ({expr}),"
+        for name, (a1, a2, expr) in case_table.items()
+    )
+    need_conformance = any(c.name == "conformance.base" for c in supported_cases)
+    conf_data = repr(tuple(conformance_rows)) if need_conformance else "()"
+
+    runner.write_text(
+        f"""import sys
+import time
+import tracemalloc
+from choros import country, currency, subdivision
+
+CONF_TABLE = {conf_data}
+
+
+def run_conformance() -> bool:
+    for op, a, b, want, want_len in CONF_TABLE:
+        if op == 0:
+            r = country.by_alpha2(a)
+            ok = (r is None) if want_len < 0 else (r is not None and r.alpha2 == want)
+        elif op == 1:
+            r = country.by_alpha3(a)
+            ok = (r is None) if want_len < 0 else (r is not None and r.alpha2 == want)
+        elif op == 2:
+            r = country.by_numeric(a)
+            ok = (r is None) if want_len < 0 else (r is not None and r.alpha2 == want)
+        elif op == 3:
+            r = country.by_name(a)
+            ok = (r is None) if want_len < 0 else (r is not None and r.alpha2 == want)
+        elif op == 4:
+            r = currency.by_code(a)
+            ok = (r is None) if want_len < 0 else (r is not None and r.code == want)
+        elif op == 5:
+            r = currency.by_numeric(a)
+            ok = (r is None) if want_len < 0 else (r is not None and r.code == want)
+        elif op == 6:
+            r = currency.by_name(a)
+            ok = (r is None) if want_len < 0 else (r is not None and r.code == want)
+        elif op == 7:
+            r = subdivision.by_code(a)
+            ok = (r is None) if want_len < 0 else (r is not None and r.code == want)
+        elif op == 8:
+            r = subdivision.by_name(a, b)
+            ok = (r is None) if want_len < 0 else (r is not None and r.code == want)
+        elif op == 9:
+            ok = len(subdivision.by_country(a)) == want_len
+        elif op == 10:
+            ok = len(subdivision.top_level(a)) == want_len
+        elif op == 11:
+            ok = len(subdivision.children(a)) == want_len
+        elif op == 12:
+            ok = len(subdivision.by_category(a, b)) == want_len
+        else:
+            ok = False
+        if not ok:
+            return False
+    return True
+
+
+CASES = {{
+{cases_py}
+}}
+
+
+def main() -> None:
+    mode, name, n_raw = sys.argv[1], sys.argv[2], int(sys.argv[3])
+    fn = CASES[name]
+    if mode == "time":
+        t0 = time.perf_counter_ns()
+        if not fn():
+            raise SystemExit(f"cold case failed: {{name}}")
+        cold_ns = time.perf_counter_ns() - t0
+
+        t1 = time.perf_counter_ns()
+        for _ in range(n_raw):
+            if not fn():
+                raise SystemExit(f"warm case failed: {{name}}")
+        warm_ns = (time.perf_counter_ns() - t1) // n_raw
+        print(cold_ns, warm_ns)
+    elif mode == "mem":
+        tracemalloc.start()
+        s0 = tracemalloc.take_snapshot()
+        if not fn():
+            raise SystemExit(f"cold mem failed: {{name}}")
+        s1 = tracemalloc.take_snapshot()
+        cold_diffs = [
+            d for d in s1.compare_to(s0, "lineno")
+            if d.size_diff > 0
+            and d.traceback[0].filename != __file__
+            and not d.traceback[0].filename.endswith("tracemalloc.py")
+        ]
+        cold_b = sum(d.size_diff for d in cold_diffs)
+        cold_cnt = sum(max(0, d.count_diff) for d in cold_diffs)
+
+        tracemalloc.stop()
+        mem_iters = min(n_raw, 50)
+        tracemalloc.start()
+        w0 = tracemalloc.take_snapshot()
+        for _ in range(mem_iters):
+            if not fn():
+                raise SystemExit(f"warm mem failed: {{name}}")
+        w1 = tracemalloc.take_snapshot()
+        warm_diffs = [
+            d for d in w1.compare_to(w0, "lineno")
+            if d.size_diff > 0
+            and d.traceback[0].filename != __file__
+            and not d.traceback[0].filename.endswith("tracemalloc.py")
+        ]
+        warm_b = sum(d.size_diff for d in warm_diffs) // mem_iters
+        warm_cnt = sum(max(0, d.count_diff) for d in warm_diffs) // mem_iters
+        print(cold_b, cold_cnt, warm_b, warm_cnt)
+
+
+if __name__ == "__main__":
+    main()
+""",
+        encoding="utf-8",
+    )
+
+    results: list[dict] = []
+    for c in supported_cases:
+        py_iters = c.warm_iters
+        if c.warm_iters >= 20_000:
+            py_iters = 5_000
+        elif c.warm_iters >= 5_000:
+            py_iters = 1_000
+        elif c.name == "conformance.base":
+            py_iters = 25
+        time_runs = [
+            list(
+                map(
+                    int,
+                    subprocess.check_output(
+                        [sys.executable, "-B", str(runner), "time", c.name, str(py_iters)],
+                        env=env,
+                    ).split(),
+                )
+            )
+            for _ in range(trials)
+        ]
+        cold_ns, warm_ns = (int(median(col)) for col in zip(*time_runs))
+        cold_b, cold_allocs, warm_b, warm_allocs = map(
+            int,
+            subprocess.check_output(
+                [sys.executable, "-B", str(runner), "mem", c.name, str(py_iters)],
+                env=env,
+            ).split(),
+        )
+        results.append(
+            {
+                "lang": "python",
+                "case": c.name,
+                "suite": c.suite,
+                "cold_ns": cold_ns,
+                "cold_B": cold_b,
+                "cold_allocs": cold_allocs,
+                "warm_ns": warm_ns,
+                "warm_B": warm_b,
+                "warm_allocs": warm_allocs,
+            }
+        )
+    return footprints, results
+
+
+def format_ns(ns: int) -> str:
+    if ns >= 1_000_000:
+        return f"{ns / 1_000_000:.2f} ms"
+    if ns >= 10_000:
+        return f"{ns / 1_000:.1f} µs"
+    if ns >= 1_000:
+        return f"{ns / 1_000:.2f} µs"
+    return f"{ns} ns"
+
+
+def format_markdown(footprints: list[dict], results: list[dict]) -> str:
+    out = io.StringIO()
+    langs = []
+    for row in [*footprints, *results]:
+        if row["lang"] not in langs:
+            langs.append(row["lang"])
+
+    if footprints:
+        out.write("### Footprint and package initialization\n\n")
+        out.write("| Consumer | Language | Artifact (B) | Delta over baseline (B) | Init (µs) | Init heap (B) |\n")
+        out.write("|---|---|---:|---:|---:|---:|\n")
+        by_key = {(r["consumer"], r["lang"]): r for r in footprints}
+        for consumer in FOOTPRINT_CONSUMERS:
+            for lang in langs:
+                row = by_key.get((consumer, lang))
+                if row is None:
+                    continue
+                out.write(
+                    f"| `{consumer}` | {lang} | {row['artifact_B']:,} | "
+                    f"{row['delta_B']:,} | {row['init_us']:,} | {row['init_B']:,} |\n"
+                )
+        out.write("\n")
+
+    if results:
+        out.write("### Lookup latency and heap allocations\n\n")
+        header_cols = ["Case"]
+        align_cols = ["---"]
+        for lang in langs:
+            header_cols.extend([f"{lang} cold", f"{lang} warm", f"{lang} warm B (allocs)"])
+            align_cols.extend(["---:", "---:", "---:"])
+        out.write("| " + " | ".join(header_cols) + " |\n")
+        out.write("|" + "|".join(align_cols) + "|\n")
+
+        seen_cases: list[str] = []
+        for row in results:
+            if row["case"] not in seen_cases:
+                seen_cases.append(row["case"])
+        by_case = {(r["case"], r["lang"]): r for r in results}
+        for case_name in seen_cases:
+            cells = [f"`{case_name}`"]
+            for lang in langs:
+                row = by_case.get((case_name, lang))
+                if row is None:
+                    cells.extend(["—", "—", "—"])
+                else:
+                    cells.extend(
+                        [
+                            format_ns(row["cold_ns"]),
+                            format_ns(row["warm_ns"]),
+                            f"{row['warm_B']:,} ({row['warm_allocs']})",
+                        ]
+                    )
+            out.write("| " + " | ".join(cells) + " |\n")
+    return out.getvalue()
+
+
+def format_csv(footprints: list[dict], results: list[dict]) -> str:
+    out = io.StringIO()
+    writer = csv.DictWriter(out, fieldnames=list(BENCH_COLUMNS), lineterminator="\n")
+    writer.writeheader()
+    for row in results:
+        writer.writerow({k: row[k] for k in BENCH_COLUMNS})
+    return out.getvalue()
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    default_go = Path(__file__).resolve().parent.parent
+    parent = default_go.parent
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--go", type=Path, default=default_go, help="path to choros (Go) checkout")
+    parser.add_argument(
+        "--rs",
+        type=Path,
+        default=parent / "choros-rs",
+        help="path to choros-rs checkout (skipped if missing unless --require-all)",
+    )
+    parser.add_argument(
+        "--py",
+        type=Path,
+        default=parent / "choros-py",
+        help="path to choros-py checkout (skipped if missing unless --require-all)",
+    )
+    parser.add_argument(
+        "--langs",
+        default="go,rust,python",
+        help="comma-separated subset of languages to benchmark (go,rust,python)",
+    )
+    parser.add_argument(
+        "--suite",
+        choices=("base", "holidays", "all"),
+        default="base",
+        help="benchmark suite to run (default: base)",
+    )
+    parser.add_argument(
+        "--trials",
+        type=int,
+        default=7,
+        help="fresh-process trials per case for median calculation (default: 7)",
+    )
+    parser.add_argument(
+        "--case",
+        action="append",
+        dest="cases",
+        help="optional case name filter (repeatable)",
+    )
+    parser.add_argument(
+        "--skip-footprints",
+        action="store_true",
+        help="skip consumer binary/package footprint measurements",
+    )
+    parser.add_argument(
+        "--require-all",
+        action="store_true",
+        help="fail if a requested language checkout is missing",
+    )
+    parser.add_argument(
+        "--format",
+        choices=("markdown", "csv", "json"),
+        default="markdown",
+        help="output format (default: markdown)",
+    )
+    return parser.parse_args(argv)
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = parse_args(argv)
+    if args.trials < 1:
+        raise SystemExit("--trials must be >= 1")
+
+    wanted_langs = [x.strip() for x in args.langs.split(",") if x.strip()]
+    unknown = set(wanted_langs) - {"go", "rust", "python"}
+    if unknown:
+        raise SystemExit(f"unknown languages in --langs: {sorted(unknown)}")
+
+    cases = select_cases(args.suite)
+    if args.cases:
+        allowed = set(args.cases)
+        cases = [c for c in cases if c.name in allowed]
+        if not cases:
+            raise SystemExit(f"no cases matched {sorted(allowed)}")
+
+    rs_root = args.rs.resolve() if args.rs.is_dir() else None
+    py_root = args.py.resolve() if args.py.is_dir() else None
+    go_root = args.go.resolve()
+
+    if args.require_all:
+        if "go" in wanted_langs and not (go_root / "go.mod").is_file():
+            raise SystemExit(f"missing Go checkout at {go_root}")
+        if "rust" in wanted_langs and (rs_root is None or not (rs_root / "Cargo.toml").is_file()):
+            raise SystemExit(f"missing Rust checkout at {args.rs}")
+        if "python" in wanted_langs and (
+            py_root is None or not (py_root / "pyproject.toml").is_file()
+        ):
+            raise SystemExit(f"missing Python checkout at {args.py}")
+
+    all_footprints: list[dict] = []
+    all_results: list[dict] = []
+
+    with TemporaryDirectory() as tmp:
+        temp_dir = Path(tmp)
+        conformance_rows = (
+            load_base_conformance(go_root, rs_root, py_root, temp_dir)
+            if any(c.name == "conformance.base" for c in cases)
+            else []
+        )
+
+        if "go" in wanted_langs and (go_root / "go.mod").is_file():
+            fp, res = measure_go(go_root, cases, conformance_rows, args.trials, temp_dir)
+            if not args.skip_footprints:
+                all_footprints.extend(fp)
+            all_results.extend(res)
+
+        if "rust" in wanted_langs and rs_root is not None and (rs_root / "src" / "lib.rs").is_file():
+            fp, res = measure_rust(rs_root, cases, conformance_rows, args.trials, temp_dir)
+            if not args.skip_footprints:
+                all_footprints.extend(fp)
+            all_results.extend(res)
+
+        if (
+            "python" in wanted_langs
+            and py_root is not None
+            and (py_root / "src" / "choros" / "__init__.py").is_file()
+        ):
+            fp, res = measure_python(py_root, cases, conformance_rows, args.trials, temp_dir)
+            if not args.skip_footprints:
+                all_footprints.extend(fp)
+            all_results.extend(res)
+
+    if args.format == "markdown":
+        sys.stdout.write(format_markdown(all_footprints, all_results))
+    elif args.format == "csv":
+        sys.stdout.write(format_csv(all_footprints, all_results))
+    elif args.format == "json":
+        json.dump(
+            {"footprints": all_footprints, "benchmarks": all_results},
+            sys.stdout,
+            indent=2,
+        )
+        sys.stdout.write("\n")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

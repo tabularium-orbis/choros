@@ -1,0 +1,111 @@
+"""Unit tests for internal.crossbench logic (runs without external checkouts)."""
+
+import csv
+import io
+import unittest
+
+from internal import crossbench
+
+
+class CrossBenchTests(unittest.TestCase):
+    def test_suite_selection_keeps_holidays_out_of_base(self) -> None:
+        base = crossbench.select_cases("base")
+        holidays = crossbench.select_cases("holidays")
+        both = crossbench.select_cases("all")
+
+        self.assertTrue(all(c.suite == "base" for c in base))
+        self.assertTrue(all(not c.name.startswith("holidays.") for c in base))
+        self.assertTrue(any(c.name == "conformance.base" for c in base))
+        self.assertTrue(all(c.suite == "holidays" for c in holidays))
+        self.assertEqual(len(both), len(base) + len(holidays))
+        with self.assertRaises(ValueError):
+            crossbench.select_cases("unknown")
+
+    def test_encode_base_conformance_skips_holidays_and_encodes_scalars_and_lists(self) -> None:
+        sample = [
+            {"function": "country.by_alpha2", "args": ["br"], "want": "BR"},
+            {"function": "country.by_alpha2", "args": ["ZZ"], "want": None},
+            {"function": "subdivision.by_name", "args": ["BR", "Sao Paulo"], "want": "BR-SP"},
+            {"function": "subdivision.by_country", "args": ["BR"], "want": ["BR-AC", "BR-AL"]},
+            {"function": "holidays.is_business_day", "args": ["BR", "2026-01-01"], "want": False},
+        ]
+        rows = crossbench.encode_base_conformance(sample)
+        self.assertEqual(
+            rows,
+            [
+                (0, "br", "", "BR", 0),
+                (0, "ZZ", "", "", -1),
+                (8, "BR", "Sao Paulo", "BR-SP", 0),
+                (9, "BR", "", "", 2),
+            ],
+        )
+
+    def test_encode_base_conformance_rejects_empty_or_unknown(self) -> None:
+        with self.assertRaisesRegex(ValueError, "no base conformance"):
+            crossbench.encode_base_conformance(
+                [{"function": "holidays.coverage", "args": ["BR"], "want": [2026]}]
+            )
+        with self.assertRaisesRegex(ValueError, "unsupported conformance"):
+            crossbench.encode_base_conformance(
+                [{"function": "unknown.fn", "args": ["x"], "want": "y"}]
+            )
+
+    def test_markdown_and_csv_formatting(self) -> None:
+        footprints = [
+            {
+                "lang": "go",
+                "consumer": "country",
+                "artifact_B": 2_125_984,
+                "delta_B": 909_312,
+                "init_us": 0,
+                "init_B": 0,
+            },
+            {
+                "lang": "rust",
+                "consumer": "country",
+                "artifact_B": 420_000,
+                "delta_B": 95_000,
+                "init_us": 0,
+                "init_B": 0,
+            },
+        ]
+        results = [
+            {
+                "lang": "go",
+                "case": "country.by_alpha2",
+                "suite": "base",
+                "cold_ns": 950,
+                "cold_B": 128,
+                "cold_allocs": 4,
+                "warm_ns": 180,
+                "warm_B": 128,
+                "warm_allocs": 4,
+            },
+            {
+                "lang": "rust",
+                "case": "country.by_alpha2",
+                "suite": "base",
+                "cold_ns": 210,
+                "cold_B": 0,
+                "cold_allocs": 0,
+                "warm_ns": 95,
+                "warm_B": 0,
+                "warm_allocs": 0,
+            },
+        ]
+
+        md = crossbench.format_markdown(footprints, results)
+        self.assertIn("`country.by_alpha2`", md)
+        self.assertIn("2,125,984", md)
+        self.assertIn("128 (4)", md)
+        self.assertIn("0 (0)", md)
+
+        raw_csv = crossbench.format_csv(footprints, results)
+        parsed = list(csv.DictReader(io.StringIO(raw_csv)))
+        self.assertEqual(len(parsed), 2)
+        self.assertEqual(parsed[0]["lang"], "go")
+        self.assertEqual(parsed[1]["warm_ns"], "95")
+
+
+if __name__ == "__main__":
+    unittest.main()
