@@ -497,8 +497,8 @@ func TestSearchCasesFollowFromExport(t *testing.T) {
 			}
 			return out
 		}
-		if strings.HasPrefix(raw, "+") {
-			codes := slices.Clone(byCC[strings.TrimPrefix(raw, "+")])
+		if after, ok := strings.CutPrefix(raw, "+"); ok {
+			codes := slices.Clone(byCC[after])
 			slices.Sort(codes)
 			return toAny(codes)
 		}
