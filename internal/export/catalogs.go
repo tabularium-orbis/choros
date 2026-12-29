@@ -11,12 +11,15 @@ import (
 
 	"github.com/tabularium-orbis/choros"
 	"github.com/tabularium-orbis/choros/currency"
+	"github.com/tabularium-orbis/choros/geo"
 	"github.com/tabularium-orbis/choros/group"
+	"github.com/tabularium-orbis/choros/historic"
 	"github.com/tabularium-orbis/choros/holidays"
 	"github.com/tabularium-orbis/choros/locale"
 	"github.com/tabularium-orbis/choros/preferences"
 	"github.com/tabularium-orbis/choros/subdivision"
 	"github.com/tabularium-orbis/choros/timezone"
+	"github.com/tabularium-orbis/choros/travel"
 )
 
 // exportedCountry omits zero Coordinates (uninhabited territories with no IANA
@@ -290,4 +293,147 @@ func locales(root string) (localeCatalog, error) {
 		SpokenByCountry: spoken,
 		Regions:         regions,
 	}, nil
+}
+
+type geoCatalog struct {
+	Borders    map[choros.Alpha2][]choros.Alpha2 `json:"borders"`
+	Landlocked []choros.Alpha2                   `json:"landlocked"`
+}
+
+func geoData() geoCatalog {
+	borders := make(map[choros.Alpha2][]choros.Alpha2)
+	for _, c := range choros.All() {
+		if neighbors := geo.Neighbors(c.Alpha2); len(neighbors) > 0 {
+			borders[c.Alpha2] = neighbors
+		}
+	}
+	return geoCatalog{
+		Borders:    borders,
+		Landlocked: geo.Landlocked(),
+	}
+}
+
+func historicData() []historic.Country { return historic.All() }
+
+type exportedPreference struct {
+	Country           choros.Alpha2                 `json:"country"`
+	PreferredLanguage choros.LanguageCode           `json:"preferred_language,omitempty"`
+	MeasurementSystem preferences.MeasurementSystem `json:"measurement_system"`
+	TemperatureUnit   preferences.TemperatureUnit   `json:"temperature_unit"`
+	PaperSize         preferences.PaperSize         `json:"paper_size"`
+	CurrencyPattern   string                        `json:"currency_pattern"`
+	DecimalSeparator  string                        `json:"decimal_separator"`
+	GroupSeparator    string                        `json:"group_separator"`
+	HourCycle         preferences.HourCycle         `json:"hour_cycle"`
+	DateOrder         preferences.DateOrder         `json:"date_order"`
+	DateFormat        string                        `json:"date_format"`
+	Calendar          preferences.Calendar          `json:"calendar"`
+	NumberingSystem   preferences.NumberingSystem   `json:"numbering_system"`
+	FirstDayOfWeek    string                        `json:"first_day_of_week"`
+	WeekendStart      string                        `json:"weekend_start"`
+	WeekendEnd        string                        `json:"weekend_end"`
+}
+
+func weekdayName(w time.Weekday) string {
+	return strings.ToLower(w.String())
+}
+
+func preferencesData() []exportedPreference {
+	all := preferences.All()
+	out := make([]exportedPreference, len(all))
+	for i, p := range all {
+		out[i] = exportedPreference{
+			Country:           p.Country,
+			PreferredLanguage: p.PreferredLanguage,
+			MeasurementSystem: p.MeasurementSystem,
+			TemperatureUnit:   p.TemperatureUnit,
+			PaperSize:         p.PaperSize,
+			CurrencyPattern:   p.CurrencyPattern,
+			DecimalSeparator:  p.DecimalSeparator,
+			GroupSeparator:    p.GroupSeparator,
+			HourCycle:         p.HourCycle,
+			DateOrder:         p.DateOrder,
+			DateFormat:        p.DateFormat,
+			Calendar:          p.Calendar,
+			NumberingSystem:   p.NumberingSystem,
+			FirstDayOfWeek:    weekdayName(p.FirstDayOfWeek),
+			WeekendStart:      weekdayName(p.WeekendStart),
+			WeekendEnd:        weekdayName(p.WeekendEnd),
+		}
+	}
+	return out
+}
+
+type travelCatalog struct {
+	Countries []exportedTravelInfo `json:"countries"`
+	Plugs     []exportedPlugInfo   `json:"plugs"`
+	Sockets   []exportedSocketInfo `json:"sockets"`
+}
+
+type exportedTravelInfo struct {
+	travel.Info
+	ElectricalSupplies []travel.ElectricalSupply `json:"electrical_supplies,omitempty"`
+	PlugUsages         []travel.PlugUsage        `json:"plug_usages,omitempty"`
+}
+
+type exportedPlugInfo struct {
+	Type         travel.PlugType      `json:"type"`
+	Description  string               `json:"description"`
+	Descriptions map[string]string    `json:"descriptions"`
+	Variants     []travel.PlugVariant `json:"variants"`
+}
+
+type exportedSocketInfo struct {
+	Type             travel.PlugType   `json:"type"`
+	Accepts          []travel.PlugType `json:"accepts"`
+	VariantDependent []travel.PlugType `json:"variant_dependent,omitempty"`
+}
+
+func travelData() travelCatalog {
+	all := travel.All()
+	countries := make([]exportedTravelInfo, len(all))
+	for i, info := range all {
+		countries[i] = exportedTravelInfo{
+			Info:               info,
+			ElectricalSupplies: travel.ElectricalSupplies(info.Country),
+			PlugUsages:         travel.PlugUsages(info.Country),
+		}
+	}
+	plugs := make([]exportedPlugInfo, 0, 15)
+	sockets := make([]exportedSocketInfo, 0, 15)
+	for letter := 'A'; letter <= 'O'; letter++ {
+		pt := travel.PlugType(string(letter))
+		pInfo, ok := travel.PlugDetails(pt)
+		if !ok {
+			continue
+		}
+		descs := make(map[string]string, 3)
+		for _, lang := range []string{"en", "pt", "es"} {
+			if d, ok := travel.PlugDescription(pt, lang); ok {
+				descs[lang] = d
+			}
+		}
+		plugs = append(plugs, exportedPlugInfo{
+			Type:         pInfo.Type,
+			Description:  pInfo.Description,
+			Descriptions: descs,
+			Variants:     pInfo.Variants,
+		})
+		if sInfo, ok := travel.SocketDetails(pt); ok {
+			accepts := sInfo.Accepts
+			if accepts == nil {
+				accepts = []travel.PlugType{}
+			}
+			sockets = append(sockets, exportedSocketInfo{
+				Type:             sInfo.Type,
+				Accepts:          accepts,
+				VariantDependent: sInfo.VariantDependent,
+			})
+		}
+	}
+	return travelCatalog{
+		Countries: countries,
+		Plugs:     plugs,
+		Sockets:   sockets,
+	}
 }

@@ -19,6 +19,10 @@ Pin a release and its checksum. Published files are never replaced.
 | `timezones.json` | Canonical IANA zones (`zone1970.tab`), legacy aliases (`backward`), and CLDR Windows mappings (`windowsZones.json`) |
 | `groups.json` | Geopolitical, economic, customs, military, and regional country groupings (`group.All()`) |
 | `locales.json` | ISO 639 languages, ISO 15924 scripts, ISO 639-2/3 aliases, CLDR `likelySubtags`, CLDR `territoryInfo` speaker data, and valid UN M.49 region codes |
+| `geo.json` | Land-border adjacency graph (`borders`) and sorted landlocked country codes (`landlocked`) |
+| `historic.json` | ISO 3166-3 formerly used country codes with withdrawal dates and successor alpha-2 codes (`historic.All()`) |
+| `preferences.json` | CLDR regional defaults per country: preferred language, measurement, temperature, paper, currency/number formatting, clock, date order/format, calendar, numbering system, week start, and weekend days |
+| `travel.json` | Country driving side, electrical supplies, emergency numbers/patterns, plug usage citations, and A–O plug and socket specifications |
 | `names.json` | Localized display names and locale fallback tables |
 | `conformance.json` | Calls and their expected results |
 | `LICENSE`, `NOTICE`, `LICENSES/`, `docs/data-licenses.md` | Terms and required attributions. Keep them with the data. |
@@ -107,6 +111,32 @@ then resolve ISO 639-2/3 aliases from `locales.json` (`language_aliases`). For
   only by a strictly more specific positive range), resolves language aliases, and
   matches in order: exact canonical tag, maximized core, language+script, language,
   or wildcard `*`.
+
+## Reading geo, historic, preferences, and travel
+
+- **`geo.json`:** `borders` maps ISO 3166-1 alpha-2 codes with at least one land
+  border to sorted neighbor lists; `landlocked` lists all landlocked codes sorted
+  by alpha-2. Spatial helpers (`distance_km`, `distance_miles`, `bearing`, `nearest`)
+  use `countries.json` reference coordinates (omitted `coordinates` return no match;
+  `distance_miles = distance_km * 0.621371192237334`; `bearing` is in `[0, 360)`;
+  `nearest` scans `countries.json` order and rejects non-finite or out-of-range
+  coordinates). Compare floating-point conformance results within `1e-6`.
+- **`historic.json`:** lists ISO 3166-3 entries sorted by 4-letter `code`.
+  `by_code`, `by_former_alpha2`, and `by_successor` trim surrounding space, ignore
+  ASCII case, and return entries in `code` order.
+- **`preferences.json`:** lists CLDR regional defaults sorted by `country`, with
+  `first_day_of_week`, `weekend_start`, and `weekend_end` encoded as lower-case
+  English day names (`monday`..`sunday`). Business-day helpers use the inclusive
+  `[weekend_start, weekend_end]` range wrapping around the week, falling back to
+  Saturday–Sunday for unknown countries. `business_days_between` counts non-weekend
+  dates in `[start, end)` and negates when `end < start`.
+- **`travel.json`:** contains `countries` (sorted by `country`, including
+  `electrical_supplies` and `plug_usages` in catalog order), `plugs` (A–O
+  descriptions in `en`, `pt`, `es`, plus variants), and `sockets` (A–O `accepts`
+  and `variant_dependent` fit lists). `plug_description` matches the primary
+  language subtag (`en`, `pt`, `es`) before `-` or `_`. `is_emergency_number`
+  accepts ASCII digits with `' '`, `'-'`, or `'\t'` separators, rejects empty or
+  other characters, and performs a full-string match against `emergency_pattern`.
 
 ## Ranked search
 

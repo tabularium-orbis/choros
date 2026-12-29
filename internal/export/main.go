@@ -111,6 +111,10 @@ func build(root, version string) ([]file, error) {
 		{"timezones.json", timezones()},
 		{"groups.json", groups()},
 		{"locales.json", locCat},
+		{"geo.json", geoData()},
+		{"historic.json", historicData()},
+		{"preferences.json", preferencesData()},
+		{"travel.json", travelData()},
 		{"names.json", map[string]any{
 			"locales":          namedata.SupportedLocales,
 			"aliases":          namedata.LocaleAliases,
