@@ -30,8 +30,8 @@
 - **Phase 5 — Ranked search (`--suite search`, implemented):**
   - Country exact-code, exact-label, prefix, and one-edit typo lookups; currency symbol and localized text lookups; timezone primary city and secondary country-name lookups; plus `conformance.search` against all **136 `search.*` rows** in `conformance.json` (76 country, 33 currency, 27 timezone).
   - Measures cold index construction (Go's lazy runtime builders vs Rust's static `.rodata` pre-folded bitmasked tables and Python's generated pre-folded tables), warm latency/allocations by match type, and `search` consumer footprint.
-- **Phase 6 — Extended catalogs (future parity):**
-  - `search.Subdivisions`/`Languages`/`Scripts`/`Groups`, `phone` (`ParseE164`, formatting), `address` (postal regex validation & rendering), `geo` (`SharesBorder`, `Nearest`), `group`, `locale`, `preferences`, and `travel`.
+- **Phase 6 — Extended catalogs (`--suite extended`, implemented):**
+  - 27 cases spanning `group`, `locale` (alias lookup, BCP 47 `Maximize`, `Accept-Language` negotiation), `geo` (borders, distance, nearest), `historic`, `preferences` (including regional business-day math), `travel` (emergency regex matching), `phone` (`ValidateE164`, `ParseE164`, national & international dialing formats), `address` (postal/subdivision regex validation, template rendering, address validation), and extended `search` (`Languages`, `Scripts`, `Groups`, and `Subdivisions` both unfiltered and country-filtered), plus 9 consumer footprints (`group` through `address` and `all_catalogs`).
 
 ## Reproduction
 
@@ -43,8 +43,111 @@ python3 -B internal/crossbench.py --format csv > /tmp/crossbench.csv
 python3 -B internal/crossbench.py --langs go --suite all
 python3 -B internal/crossbench.py --suite names --trials 7 --require-all
 python3 -B internal/crossbench.py --suite search --trials 7 --require-all
+python3 -B internal/crossbench.py --suite extended --trials 7 --require-all
+python3 -B internal/crossbench.py --suite all --trials 7 --require-all
 python3 -B -m unittest internal.test_crossbench
 ```
+
+## Full 15-package parity snapshot (`v1.20261230.1`, `0.9.0`)
+
+Measured on Linux amd64 (Go 1.27.5, `rustc` 1.100.1, Python 3.15.3) with 7 fresh-process trials (`python3 -B internal/crossbench.py --suite all --trials 7 --require-all`) against `choros` `v1.20261230.1`, `choros-rs` `0.9.0`, and `choros-py` `0.9.0`. Python allocation figures measure net retained heap growth per call between `tracemalloc` snapshots.
+
+### Consumer footprints across all 15 catalogs
+
+| Consumer | Language | Artifact (B) | Delta over baseline (B) | Init (µs) | Init heap (B) |
+|---|---|---:|---:|---:|---:|
+| `baseline` | go | 1,216,672 | 0 | 0 | 0 |
+| `baseline` | rust | 333,440 | 0 | 0 | 0 |
+| `baseline` | python | 0 | 0 | 0 | 0 |
+| `country` | go | 2,125,984 | 909,312 | 0 | 0 |
+| `country` | rust | 685,696 | 352,256 | 0 | 0 |
+| `country` | python | 166,785 | 166,785 | 40,106 | 3,218,274 |
+| `currency` | go | 2,027,680 | 811,008 | 0 | 0 |
+| `currency` | rust | 489,088 | 155,648 | 0 | 0 |
+| `currency` | python | 166,785 | 166,785 | 37,785 | 3,218,174 |
+| `subdivision` | go | 2,478,240 | 1,261,568 | 0 | 0 |
+| `subdivision` | rust | 1,439,360 | 1,105,920 | 0 | 0 |
+| `subdivision` | python | 682,156 | 682,156 | 146,472 | 4,359,014 |
+| `holidays` | go | 2,850,976 | 1,634,304 | 0 | 0 |
+| `holidays` | rust | 2,287,232 | 1,953,792 | 0 | 0 |
+| `holidays` | python | 2,588,321 | 2,588,321 | 383,075 | 4,688,888 |
+| `timezone` | go | 2,064,544 | 847,872 | 0 | 0 |
+| `timezone` | rust | 562,816 | 229,376 | 0 | 0 |
+| `timezone` | python | 246,215 | 246,215 | 39,811 | 3,501,873 |
+| `names` | go | 2,367,648 | 1,150,976 | 0 | 0 |
+| `names` | rust | 1,414,784 | 1,081,344 | 0 | 0 |
+| `names` | python | 1,413,087 | 1,413,087 | 58,302 | 7,566,109 |
+| `search` | go | 2,621,600 | 1,404,928 | 0 | 0 |
+| `search` | rust | 1,091,200 | 757,760 | 0 | 0 |
+| `search` | python | 757,629 | 757,629 | 167,065 | 5,564,012 |
+| `group` | go | 2,011,296 | 794,624 | 0 | 0 |
+| `group` | rust | 423,552 | 90,112 | 0 | 0 |
+| `group` | python | 175,281 | 175,281 | 40,861 | 3,283,688 |
+| `locale` | go | 3,063,968 | 1,847,296 | 0 | 0 |
+| `locale` | rust | 1,853,056 | 1,519,616 | 0 | 0 |
+| `locale` | python | 1,347,859 | 1,347,859 | 346,512 | 6,420,188 |
+| `geo` | go | 2,019,488 | 802,816 | 0 | 0 |
+| `geo` | rust | 382,592 | 49,152 | 0 | 0 |
+| `geo` | python | 176,545 | 176,545 | 40,403 | 3,275,595 |
+| `historic` | go | 2,003,104 | 786,432 | 0 | 0 |
+| `historic` | rust | 374,400 | 40,960 | 0 | 0 |
+| `historic` | python | 173,439 | 173,439 | 40,390 | 3,264,287 |
+| `preferences` | go | 2,060,448 | 843,776 | 0 | 0 |
+| `preferences` | rust | 456,320 | 122,880 | 0 | 0 |
+| `preferences` | python | 269,759 | 269,759 | 55,489 | 3,310,351 |
+| `travel` | go | 2,052,256 | 835,584 | 0 | 0 |
+| `travel` | rust | 501,376 | 167,936 | 0 | 0 |
+| `travel` | python | 362,919 | 362,919 | 74,365 | 3,469,690 |
+| `phone` | go | 2,470,048 | 1,253,376 | 0 | 0 |
+| `phone` | rust | 710,272 | 376,832 | 0 | 0 |
+| `phone` | python | 422,264 | 422,264 | 74,565 | 3,706,628 |
+| `address` | go | 2,338,976 | 1,122,304 | 0 | 0 |
+| `address` | rust | 542,336 | 208,896 | 0 | 0 |
+| `address` | python | 1,044,186 | 1,044,186 | 211,931 | 4,887,348 |
+| `base_all` | go | 2,642,080 | 1,425,408 | 0 | 0 |
+| `base_all` | rust | 1,730,176 | 1,396,736 | 0 | 0 |
+| `base_all` | python | 682,156 | 682,156 | 145,419 | 4,359,140 |
+| `all_catalogs` | go | 6,783,136 | 5,566,464 | 0 | 0 |
+| `all_catalogs` | rust | 8,492,672 | 8,159,232 | 0 | 0 |
+| `all_catalogs` | python | 8,141,467 | 8,141,467 | 1,244,744 | 22,749,994 |
+
+### Extended catalog lookup latency and heap allocations (`0.6.0`–`0.9.0`)
+
+| Case | go cold | go warm | go warm B (allocs) | rust cold | rust warm | rust warm B (allocs) | python cold | python warm | python warm B (allocs) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `group.by_code` | 10.2 µs | 396 ns | 448 (1) | 7.74 µs | 16 ns | 0 (0) | 5.15 µs | 216 ns | 0 (0) |
+| `group.by_country` | 25.3 µs | 3.50 µs | 4,048 (5) | 1.82 µs | 28 ns | 0 (0) | 4.12 µs | 187 ns | 0 (0) |
+| `locale.by_language` | 6.75 µs | 346 ns | 160 (1) | 9.93 µs | 409 ns | 3 (1) | 6.80 µs | 326 ns | 0 (0) |
+| `locale.parse_bcp47.maximize` | 10.3 µs | 642 ns | 32 (4) | 27.4 µs | 707 ns | 55 (15) | 38.3 µs | 5.84 µs | 0 (0) |
+| `locale.match_accept_language` | 28.6 µs | 4.11 µs | 1,472 (16) | 41.6 µs | 3.39 µs | 1,188 (65) | 98.1 µs | 33.3 µs | 0 (0) |
+| `geo.shares_border` | 7.72 µs | 110 ns | 0 (0) | 4.91 µs | 49 ns | 0 (0) | 5.72 µs | 332 ns | 0 (0) |
+| `geo.distance_km` | 13.8 µs | 470 ns | 112 (7) | 17.8 µs | 111 ns | 0 (0) | 33.7 µs | 1.22 µs | 0 (0) |
+| `geo.nearest` | 96.2 µs | 16.9 µs | 64 (4) | 43.9 µs | 9.23 µs | 0 (0) | 276.6 µs | 159.4 µs | 0 (0) |
+| `historic.by_code` | 16.8 µs | 270 ns | 240 (1) | 4.03 µs | 22 ns | 0 (0) | 4.84 µs | 250 ns | 0 (0) |
+| `historic.by_successor` | 9.92 µs | 195 ns | 144 (2) | 3.89 µs | 21 ns | 0 (0) | 5.11 µs | 232 ns | 0 (0) |
+| `preferences.by_country` | 2.12 µs | 51 ns | 0 (0) | 4.55 µs | 31 ns | 0 (0) | 3.43 µs | 239 ns | 0 (0) |
+| `preferences.add_business_days` | 4.73 µs | 163 ns | 0 (0) | 4.28 µs | 67 ns | 0 (0) | 29.2 µs | 1.88 µs | 0 (0) |
+| `travel.by_country` | 4.66 µs | 145 ns | 64 (2) | 1.74 µs | 33 ns | 0 (0) | 3.38 µs | 248 ns | 0 (0) |
+| `travel.is_emergency_number` | 58.3 µs | 263 ns | 40 (2) | 13.1 µs | 173 ns | 0 (0) | 143.9 µs | 998 ns | 0 (0) |
+| `phone.validate_e164` | 212.1 µs | 2.27 µs | 568 (10) | 34.1 µs | 1.28 µs | 404 (6) | 762.6 µs | 5.63 µs | 0 (0) |
+| `phone.parse_e164` | 234.3 µs | 2.28 µs | 568 (10) | 36.9 µs | 1.30 µs | 407 (6) | 915.1 µs | 6.36 µs | 0 (0) |
+| `phone.format_national` | 298.2 µs | 1.95 µs | 240 (8) | 36.8 µs | 1.55 µs | 82 (9) | 843.5 µs | 6.00 µs | 0 (0) |
+| `phone.format_dialing` | 150.7 µs | 500 ns | 128 (3) | 23.0 µs | 206 ns | 29 (3) | 295.4 µs | 2.42 µs | 0 (0) |
+| `address.validate_postal_code` | 193.5 µs | 918 ns | 456 (2) | 21.1 µs | 3.79 µs | 8 (1) | 777.6 µs | 1.00 µs | 0 (0) |
+| `address.validate_subdivision_postal_code` | 80.8 µs | 4.63 µs | 608 (42) | 32.9 µs | 3.71 µs | 332 (55) | 281.6 µs | 14.5 µs | 0 (0) |
+| `address.render` | 14.8 µs | 595 ns | 184 (7) | 23.9 µs | 427 ns | 351 (14) | 31.7 µs | 3.44 µs | 0 (0) |
+| `address.validate` | 77.1 µs | 1.07 µs | 93 (4) | 22.9 µs | 867 ns | 28 (11) | 319.3 µs | 4.97 µs | 0 (0) |
+| `search.languages` | 12.01 ms | 58.7 µs | 1,312 (8) | 118.3 µs | 51.8 µs | 221 (5) | 230.06 ms | 7.38 ms | 5 (0) |
+| `search.scripts` | 2.84 ms | 8.34 µs | 200 (4) | 52.0 µs | 14.0 µs | 89 (4) | 221.09 ms | 615.9 µs | 5 (0) |
+| `search.groups` | 16.9 µs | 267 ns | 168 (3) | 9.85 µs | 37 ns | 8 (1) | 158.29 ms | 1.81 µs | 0 (0) |
+| `search.subdivisions.text` | 3.61 ms | 41.5 µs | 112 (4) | 102.0 µs | 63.4 µs | 80 (4) | 42.13 ms | 1.57 ms | 6 (0) |
+| `search.subdivisions.country` | 20.6 µs | 350 ns | 80 (1) | 23.2 µs | 239 ns | 106 (4) | 42.56 ms | 2.88 µs | 0 (0) |
+
+### Key takeaways from the `0.9.0` full-parity snapshot
+
+- **Per-module dead-code elimination vs full-library footprint:** Individual Rust consumers stay tiny (`+40 KiB` for `historic`, `+48 KiB` for `geo`, `+88 KiB` for `group`, `+120 KiB` for `preferences`, `+164 KiB` for `travel`, `+204 KiB` for `address`, `+368 KiB` for `phone`) with `0 µs / 0 B` init. Importing all 15 catalogs together (`all_catalogs`) produces a `6.78 MB` Go binary (`+5.57 MB` delta), an `8.49 MB` Rust binary (`+8.16 MB` delta, including static pre-folded `.rodata` search slabs for all 7 search domains), and `8.14 MB` of Python source (`1.24 s` / `22.75 MB` retained heap only if every lazy module is eagerly loaded).
+- **Zero-dependency Rust matcher (`travel`, `phone`, `address`):** `choros-rs`'s shared zero-allocation backtracking matcher (`src/pattern.rs`, validated at generation time by `choros-gen`) eliminates cold regex compilation (`13–37 µs` cold vs `58–298 µs` in Go and `144–915 µs` in Python) and outperforms Go on warm `travel.is_emergency_number` (`173 ns` / `0 B` vs `263 ns`) and all four `phone.*` benchmarks (`206 ns–1.55 µs` vs `500 ns–2.28 µs`). On large alternation postal regexes like GB (`address.validate_postal_code`), Go's cached RE2 DFA (`918 ns`) and Python's C `re` engine (`1.00 µs`) win warm throughput against Rust's backtracking matcher (`3.79 µs`), while Rust stays `9×` faster cold (`21.1 µs` vs `193.5 µs`).
+- **Static `.rodata` search slabs vs lazy builders (`languages`, `scripts`, `subdivisions`):** Rust's pre-folded `.rodata` tables avoid Go's first-query index build (`118 µs` vs `12.01 ms` cold on `search.languages` — **101× faster cold**; `102 µs` vs `3.61 ms` on `search.subdivisions.text` — **35× faster cold**) and keep `search.groups` at `37 ns` warm. Python's separate lazy `_generated_search_locales.py` and `_generated_search_subdivisions.py` modules keep `import choros` (`167 KB`) and `search.countries` (`758 KB`) light while paying a one-time `42–230 ms` lazy load when language/subdivision search is first invoked.
 
 ## Baseline snapshot (`v1.20261229.0`, `0.1.0` candidates)
 

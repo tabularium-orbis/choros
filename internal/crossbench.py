@@ -481,6 +481,282 @@ SEARCH_CONFORMANCE_OPS: dict[str, int] = {
     "search.timezones": 2,
 }
 
+# Phase 6 extended catalog cases: covers 0.6.0–0.9.0 parity modules (group,
+# locale, geo, historic, preferences, travel, phone, address) plus extended
+# search catalogs (languages, scripts, groups, subdivisions).
+EXTENDED_CASES: tuple[Case, ...] = (
+    Case(
+        "group.by_code",
+        "extended",
+        20_000,
+        "EU",
+        "",
+        'g, ok := group.ByCode(group.Code(a)); return ok && len(g.Members) == 27',
+        'matches!(choros::group::by_code(a), Some(g) if g.members.len() == 27)',
+        '(g := group.by_code(a)) is not None and len(g.members) == 27',
+    ),
+    Case(
+        "group.by_country",
+        "extended",
+        10_000,
+        "BR",
+        "",
+        'return len(group.ByCountry(choros.Alpha2(a))) > 0',
+        'choros::group::by_country(a).count() > 0',
+        'len(group.by_country(a)) > 0',
+    ),
+    Case(
+        "locale.by_language",
+        "extended",
+        20_000,
+        "por",
+        "",
+        'l, ok := locale.ByLanguage(locale.LanguageCode(a)); return ok && l.Code == "pt"',
+        'matches!(choros::locale::by_language(a), Some(l) if l.code == "pt")',
+        '(l := locale.by_language(a)) is not None and l.code == "pt"',
+    ),
+    Case(
+        "locale.parse_bcp47.maximize",
+        "extended",
+        5_000,
+        "pt-BR",
+        "",
+        't, err := locale.ParseBCP47(a); return err == nil && t.Maximize().String() == "pt-Latn-BR"',
+        'choros::locale::parse_bcp47(a).map(|t| t.maximize().to_string()).as_deref() == Ok("pt-Latn-BR")',
+        'str(locale.parse_bcp47(a).maximize()) == "pt-Latn-BR"',
+    ),
+    Case(
+        "locale.match_accept_language",
+        "extended",
+        5_000,
+        "pt-BR,pt;q=0.9,en-US;q=0.8",
+        "",
+        't, ok := locale.MatchAcceptLanguage(a, acceptSupported); return ok && t.String() == "pt-BR"',
+        'choros::locale::match_accept_language(a, accept_supported()).is_some_and(|t| t.to_string() == "pt-BR")',
+        '(t := locale.match_accept_language(a, ACCEPT_SUPPORTED)) is not None and str(t) == "pt-BR"',
+    ),
+    Case(
+        "geo.shares_border",
+        "extended",
+        50_000,
+        "BR",
+        "AR",
+        "return geo.SharesBorder(choros.Alpha2(a), choros.Alpha2(b))",
+        "choros::geo::shares_border(a, b)",
+        "geo.shares_border(a, b)",
+    ),
+    Case(
+        "geo.distance_km",
+        "extended",
+        20_000,
+        "BR",
+        "JP",
+        "d, ok := geo.DistanceKm(choros.Alpha2(a), choros.Alpha2(b)); return ok && d > 18000",
+        "choros::geo::distance_km(a, b).is_some_and(|d| d > 18000.0)",
+        "(d := geo.distance_km(a, b)) is not None and d > 18000.0",
+    ),
+    Case(
+        "geo.nearest",
+        "extended",
+        2_000,
+        "",
+        "",
+        'c, d := geo.Nearest(choros.Coordinates{Latitude: -23.5505, Longitude: -46.6333}); return c.Alpha2 == "BR" && d < 50',
+        'matches!(choros::geo::nearest(choros::Coordinates { latitude: -23.5505, longitude: -46.6333 }), Some((c, d)) if c.alpha2 == "BR" && d < 50.0)',
+        '(r := geo.nearest(Coordinates(-23.5505, -46.6333))) is not None and r[0].alpha2 == "BR" and r[1] < 50.0',
+    ),
+    Case(
+        "historic.by_code",
+        "extended",
+        50_000,
+        "SUHH",
+        "",
+        'h, ok := historic.ByCode(historic.Code(a)); return ok && h.Code == "SUHH"',
+        'matches!(choros::historic::by_code(a), Some(h) if h.code == "SUHH")',
+        '(h := historic.by_code(a)) is not None and h.code == "SUHH"',
+    ),
+    Case(
+        "historic.by_successor",
+        "extended",
+        20_000,
+        "DE",
+        "",
+        "return len(historic.BySuccessor(choros.Alpha2(a))) > 0",
+        "choros::historic::by_successor(a).count() > 0",
+        "len(historic.by_successor(a)) > 0",
+    ),
+    Case(
+        "preferences.by_country",
+        "extended",
+        50_000,
+        "BR",
+        "",
+        'p, ok := preferences.ByCountry(choros.Alpha2(a)); return ok && p.Country == "BR"',
+        'matches!(choros::preferences::by_country(a), Some(p) if p.country == "BR")',
+        '(p := preferences.by_country(a)) is not None and p.country == "BR"',
+    ),
+    Case(
+        "preferences.add_business_days",
+        "extended",
+        5_000,
+        "SA",
+        "",
+        "d := preferences.AddBusinessDays(choros.Alpha2(a), time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), 10); return d.Year() == 2026 && d.Month() == 1 && d.Day() == 15",
+        "let d = choros::preferences::add_business_days(a, day(2026, 1, 1), 10); d.year() == 2026 && d.month() == 1 && d.day() == 15",
+        "preferences.add_business_days(a, day(2026, 1, 1), 10) == day(2026, 1, 15)",
+    ),
+    Case(
+        "travel.by_country",
+        "extended",
+        50_000,
+        "JP",
+        "",
+        't, ok := travel.ByCountry(choros.Alpha2(a)); return ok && t.Country == "JP"',
+        'matches!(choros::travel::by_country(a), Some(t) if t.country == "JP")',
+        '(t := travel.by_country(a)) is not None and t.country == "JP"',
+    ),
+    Case(
+        "travel.is_emergency_number",
+        "extended",
+        20_000,
+        "BR",
+        "190",
+        "return travel.IsEmergencyNumber(choros.Alpha2(a), b)",
+        "choros::travel::is_emergency_number(a, b)",
+        "travel.is_emergency_number(a, b)",
+    ),
+    Case(
+        "phone.validate_e164",
+        "extended",
+        5_000,
+        "+5511961234567",
+        "",
+        "return phone.ValidateE164(a)",
+        "choros::phone::validate_e164(a)",
+        "phone.validate_e164(a)",
+    ),
+    Case(
+        "phone.parse_e164",
+        "extended",
+        5_000,
+        "+55 11 96123-4567",
+        "",
+        'n, err := phone.ParseE164(a); return err == nil && n.Country == "BR" && n.Type == "mobile"',
+        'matches!(choros::phone::parse_e164(a), Ok(n) if n.country == "BR" && n.number_type.as_str() == "mobile")',
+        '(n := phone.parse_e164(a)).country == "BR" and n.type == "mobile"',
+    ),
+    Case(
+        "phone.format_national",
+        "extended",
+        5_000,
+        "BR",
+        "11961234567",
+        's, ok := phone.FormatNational(choros.Alpha2(a), b); return ok && s == "(11) 96123-4567"',
+        'choros::phone::format_national(a, b).as_deref() == Some("(11) 96123-4567")',
+        'phone.format_national(a, b) == "(11) 96123-4567"',
+    ),
+    Case(
+        "phone.format_dialing",
+        "extended",
+        5_000,
+        "US",
+        "11 96123-4567",
+        's, ok := phone.FormatDialing(choros.Alpha2(a), "BR", b); return ok && s == "0115511961234567"',
+        'choros::phone::format_dialing(a, "BR", b).as_deref() == Some("0115511961234567")',
+        'phone.format_dialing(a, "BR", b) == "0115511961234567"',
+    ),
+    Case(
+        "address.validate_postal_code",
+        "extended",
+        5_000,
+        "GB",
+        " sw1a 1aa ",
+        "return address.ValidatePostalCode(choros.Alpha2(a), b)",
+        "choros::address::validate_postal_code(a, b)",
+        "address.validate_postal_code(a, b)",
+    ),
+    Case(
+        "address.validate_subdivision_postal_code",
+        "extended",
+        5_000,
+        "BR",
+        "13000-000",
+        'return address.ValidateSubdivisionPostalCode(choros.Alpha2(a), "São Paulo", b)',
+        'choros::address::validate_subdivision_postal_code(a, "São Paulo", b)',
+        'address.validate_subdivision_postal_code(a, "São Paulo", b)',
+    ),
+    Case(
+        "address.render",
+        "extended",
+        5_000,
+        "US",
+        "",
+        'lines := address.Render(choros.Alpha2(a), usAddrInput); return len(lines) == 3 && lines[2] == "MOUNTAIN VIEW, CA 94043"',
+        'let lines = choros::address::render(a, &US_ADDR_INPUT); lines.len() == 3 && lines[2] == "MOUNTAIN VIEW, CA 94043"',
+        'len(lines := address.render(a, US_ADDR_INPUT)) == 3 and lines[2] == "MOUNTAIN VIEW, CA 94043"',
+    ),
+    Case(
+        "address.validate",
+        "extended",
+        5_000,
+        "US",
+        "",
+        "return len(address.Validate(choros.Alpha2(a), usAddrInput)) == 0",
+        "choros::address::validate(a, &US_ADDR_INPUT).is_empty()",
+        "len(address.validate(a, US_ADDR_INPUT)) == 0",
+    ),
+    Case(
+        "search.languages",
+        "extended",
+        500,
+        "Português",
+        "",
+        'r := search.Languages(a); return len(r) > 0 && r[0].Code == "pt"',
+        'let r = choros::search::languages(a); !r.is_empty() && r[0].code == "pt"',
+        '(r := search.languages(a)) and r[0].code == "pt"',
+    ),
+    Case(
+        "search.scripts",
+        "extended",
+        2_000,
+        "Cyrillic",
+        "",
+        'r := search.Scripts(a); return len(r) > 0 && r[0].Code == "Cyrl"',
+        'let r = choros::search::scripts(a); !r.is_empty() && r[0].code == "Cyrl"',
+        '(r := search.scripts(a)) and r[0].code == "Cyrl"',
+    ),
+    Case(
+        "search.groups",
+        "extended",
+        5_000,
+        "Mercosur",
+        "",
+        'r := search.Groups(a); return len(r) > 0 && r[0].Code == "MERCOSUR"',
+        'let r = choros::search::groups(a); !r.is_empty() && r[0].code == "MERCOSUR"',
+        '(r := search.groups(a)) and r[0].code == "MERCOSUR"',
+    ),
+    Case(
+        "search.subdivisions.text",
+        "extended",
+        200,
+        "Tokyo",
+        "",
+        'r := search.Subdivisions(a); return len(r) == 1 && r[0].Code == "JP-13"',
+        'let r = choros::search::subdivisions(a, &[]); r.len() == 1 && r[0].code == "JP-13"',
+        '(r := search.subdivisions(a)) and len(r) == 1 and r[0].code == "JP-13"',
+    ),
+    Case(
+        "search.subdivisions.country",
+        "extended",
+        10_000,
+        "CA",
+        "US",
+        'r := search.Subdivisions(a, choros.Alpha2(b)); return len(r) == 1 && r[0].Code == "US-CA"',
+        'let r = choros::search::subdivisions(a, &[b]); r.len() == 1 && r[0].code == "US-CA"',
+        '(r := search.subdivisions(a, (b,))) and len(r) == 1 and r[0].code == "US-CA"',
+    ),
+)
+
 CONFORMANCE_OPS: dict[str, int] = {
     "country.by_alpha2": 0,
     "country.by_alpha3": 1,
@@ -528,7 +804,30 @@ FOOTPRINT_CONSUMERS = (
     "timezone",
     "names",
     "search",
+    "group",
+    "locale",
+    "geo",
+    "historic",
+    "preferences",
+    "travel",
+    "phone",
+    "address",
     "base_all",
+    "all_catalogs",
+)
+
+EXTENDED_CONSUMERS = frozenset(
+    {
+        "group",
+        "locale",
+        "geo",
+        "historic",
+        "preferences",
+        "travel",
+        "phone",
+        "address",
+        "all_catalogs",
+    }
 )
 
 FOOTPRINT_COLUMNS = (
@@ -564,8 +863,17 @@ def select_cases(suite: str) -> list[Case]:
         return list(NAMES_CASES)
     if suite == "search":
         return list(SEARCH_CASES)
+    if suite == "extended":
+        return list(EXTENDED_CASES)
     if suite == "all":
-        return [*BASE_CASES, *HOLIDAY_CASES, *TIMEZONE_CASES, *NAMES_CASES, *SEARCH_CASES]
+        return [
+            *BASE_CASES,
+            *HOLIDAY_CASES,
+            *TIMEZONE_CASES,
+            *NAMES_CASES,
+            *SEARCH_CASES,
+            *EXTENDED_CASES,
+        ]
     raise ValueError(f"unknown suite: {suite}")
 
 
@@ -838,6 +1146,7 @@ def measure_go(
     need_timezone = any(c.suite == "timezone" for c in cases)
     need_names = any(c.suite == "names" for c in cases)
     need_search = any(c.suite == "search" for c in cases)
+    need_extended = any(c.suite == "extended" for c in cases)
     consumer_bodies = {
         "baseline": ("", "return true"),
         "country": (f'import "{mod}"\n', '_, ok := choros.ByAlpha2("BR"); return ok'),
@@ -856,10 +1165,39 @@ def measure_go(
         ),
         "names": (f'import "{mod}/names"\n', '_, ok := names.Country("BR", "pt-BR"); return ok'),
         "search": (f'import "{mod}/search"\n', 'return len(search.Countries("Brasil")) > 0'),
+        "group": (f'import "{mod}/group"\n', '_, ok := group.ByCode("EU"); return ok'),
+        "locale": (f'import "{mod}/locale"\n', '_, ok := locale.ByLanguage("pt"); return ok'),
+        "geo": (f'import "{mod}/geo"\n', 'return geo.SharesBorder("BR", "AR")'),
+        "historic": (f'import "{mod}/historic"\n', '_, ok := historic.ByCode("SUHH"); return ok'),
+        "preferences": (
+            f'import "{mod}/preferences"\n',
+            '_, ok := preferences.ByCountry("BR"); return ok',
+        ),
+        "travel": (f'import "{mod}/travel"\n', '_, ok := travel.ByCountry("JP"); return ok'),
+        "phone": (f'import "{mod}/phone"\n', 'return phone.ValidateE164("+5511961234567")'),
+        "address": (
+            f'import "{mod}/address"\n',
+            'return address.ValidatePostalCode("US", "94043")',
+        ),
         "base_all": (
             f'import (\n\t"{mod}"\n\t"{mod}/currency"\n\t"{mod}/subdivision"\n)\n',
             '_, ok1 := choros.ByAlpha2("BR"); _, ok2 := currency.ByCode("BRL"); '
             '_, ok3 := subdivision.ByCode("BR-SP"); return ok1 && ok2 && ok3',
+        ),
+        "all_catalogs": (
+            f'import (\n\t"{mod}"\n\t"{mod}/address"\n\t"{mod}/currency"\n\t"{mod}/geo"\n'
+            f'\t"{mod}/group"\n\t"{mod}/historic"\n\t"{mod}/holidays"\n\t"{mod}/locale"\n'
+            f'\t"{mod}/names"\n\t"{mod}/phone"\n\t"{mod}/preferences"\n\t"{mod}/search"\n'
+            f'\t"{mod}/subdivision"\n\t"{mod}/timezone"\n\t"{mod}/travel"\n)\n',
+            '_, ok1 := choros.ByAlpha2("BR"); _, ok2 := currency.ByCode("BRL"); '
+            '_, ok3 := subdivision.ByCode("BR-SP"); ok4 := len(holidays.ForCountry("BR").Coverage()) > 0; '
+            '_, ok5 := timezone.ByID("America/Sao_Paulo"); _, ok6 := names.Country("BR", "pt-BR"); '
+            'ok7 := len(search.Countries("Brasil")) > 0 && len(search.Languages("pt")) > 0 && len(search.Subdivisions("Tokyo")) > 0; '
+            '_, ok8 := group.ByCode("EU"); _, ok9 := locale.ByLanguage("pt"); '
+            'ok10 := geo.SharesBorder("BR", "AR"); _, ok11 := historic.ByCode("SUHH"); '
+            '_, ok12 := preferences.ByCountry("BR"); _, ok13 := travel.ByCountry("JP"); '
+            'ok14 := phone.ValidateE164("+5511961234567"); ok15 := address.ValidatePostalCode("US", "94043"); '
+            'return ok1 && ok2 && ok3 && ok4 && ok5 && ok6 && ok7 && ok8 && ok9 && ok10 && ok11 && ok12 && ok13 && ok14 && ok15',
         ),
     }
 
@@ -872,6 +1210,7 @@ def measure_go(
         and (c != "timezone" or need_timezone)
         and (c != "names" or need_names)
         and (c != "search" or need_search)
+        and (c not in EXTENDED_CONSUMERS or need_extended)
     ]
     for consumer in active_consumers:
         imports, body = consumer_bodies[consumer]
@@ -944,8 +1283,11 @@ def measure_go(
         imports.append(f'"{mod}/names"')
         if not need_timezone:
             imports.append(f'"{mod}/timezone"')
-    if need_search:
+    if need_search or need_extended:
         imports.append(f'"{mod}/search"')
+    if need_extended:
+        for pkg in ("address", "geo", "group", "historic", "locale", "phone", "preferences", "travel"):
+            imports.append(f'"{mod}/{pkg}"')
 
     conf_lines = ["func runConformance() bool { return true }"]
     if need_conformance:
@@ -1191,8 +1533,38 @@ func runHolidayConformance() bool {
     return true
 }""",
         ]
+    ext_helper_lines: list[str] = []
+    ext_ref_lines = ""
+    if need_extended:
+        ext_helper_lines = [
+            "var acceptSupported []locale.Tag",
+            'var usAddrInput = address.Input{Name: "Jane Doe", StreetLines: []string{"1600 Amphitheatre Pkwy"}, City: "Mountain View", State: "CA", PostalCode: "94043"}',
+        ]
+        ext_ref_lines = (
+            '\tfor _, raw := range []string{"en-US", "pt-BR", "es"} {\n'
+            '\t\tt, err := locale.ParseBCP47(raw)\n'
+            '\t\tif err != nil { panic(err) }\n'
+            '\t\tacceptSupported = append(acceptSupported, t)\n'
+            "\t}\n"
+            "\t_ = address.FieldName\n"
+            "\t_ = geo.SharesBorder\n"
+            '\t_ = group.Code("EU")\n'
+            '\t_ = historic.Code("SUHH")\n'
+            '\t_ = locale.LanguageCode("pt")\n'
+            "\t_ = phone.ValidateE164\n"
+            "\t_ = preferences.ByCountry\n"
+            "\t_ = search.Countries\n"
+            "\t_ = travel.ByCountry\n"
+        )
     helpers_block = "\n".join(
-        [*helper_lines, *conf_lines, *tz_conf_lines, *name_conf_lines, *search_conf_lines]
+        [
+            *helper_lines,
+            *ext_helper_lines,
+            *conf_lines,
+            *tz_conf_lines,
+            *name_conf_lines,
+            *search_conf_lines,
+        ]
     )
     bench_src.write_text(
         f"""package main
@@ -1235,6 +1607,7 @@ func main() {{
 	_ = choros.BR
 	_ = currency.Code("BRL")
 	_ = subdivision.Code("BR-SP")
+{ext_ref_lines}
 
 	var start, first, live, end runtime.MemStats
 	runtime.GC()
@@ -1356,6 +1729,11 @@ def measure_rust(
     need_names = has_names and any(c.suite == "names" for c in cases)
     has_search = (rs_root / "src" / "search.rs").is_file()
     need_search = has_search and any(c.suite == "search" for c in cases)
+    has_extended = all(
+        (rs_root / "src" / f"{m}.rs").is_file()
+        for m in ("group", "locale", "geo", "historic", "preferences", "travel", "phone", "address")
+    )
+    need_extended = has_extended and any(c.suite == "extended" for c in cases)
     consumer_bodies = {
         "baseline": ("false", "std::hint::black_box(true)"),
         "country": (
@@ -1386,11 +1764,63 @@ def measure_rust(
             "true",
             '!choros::search::countries(std::hint::black_box("Brasil")).is_empty()',
         ),
+        "group": (
+            "true",
+            'choros::group::by_code(std::hint::black_box("EU")).is_some()',
+        ),
+        "locale": (
+            "true",
+            'choros::locale::by_language(std::hint::black_box("pt")).is_some()',
+        ),
+        "geo": (
+            "true",
+            'choros::geo::shares_border(std::hint::black_box("BR"), std::hint::black_box("AR"))',
+        ),
+        "historic": (
+            "true",
+            'choros::historic::by_code(std::hint::black_box("SUHH")).is_some()',
+        ),
+        "preferences": (
+            "true",
+            'choros::preferences::by_country(std::hint::black_box("BR")).is_some()',
+        ),
+        "travel": (
+            "true",
+            'choros::travel::by_country(std::hint::black_box("JP")).is_some()',
+        ),
+        "phone": (
+            "true",
+            'choros::phone::validate_e164(std::hint::black_box("+5511961234567"))',
+        ),
+        "address": (
+            "true",
+            'choros::address::validate_postal_code(std::hint::black_box("US"), std::hint::black_box("94043"))',
+        ),
         "base_all": (
             "true",
             'choros::country::by_alpha2(std::hint::black_box("BR")).is_some() && '
             'choros::currency::by_code(std::hint::black_box("BRL")).is_some() && '
             'choros::subdivision::by_code(std::hint::black_box("BR-SP")).is_some()',
+        ),
+        "all_catalogs": (
+            "true",
+            'choros::country::by_alpha2(std::hint::black_box("BR")).is_some() && '
+            'choros::currency::by_code(std::hint::black_box("BRL")).is_some() && '
+            'choros::subdivision::by_code(std::hint::black_box("BR-SP")).is_some() && '
+            '!choros::holidays::for_country(std::hint::black_box("BR")).coverage().is_empty() && '
+            'choros::timezone::by_id(std::hint::black_box("America/Sao_Paulo")).is_some() && '
+            'choros::names::country(std::hint::black_box("BR"), std::hint::black_box("pt-BR")).is_some() && '
+            '!choros::search::countries(std::hint::black_box("Brasil")).is_empty() && '
+            '!choros::search::languages(std::hint::black_box("pt")).is_empty() && '
+            '!choros::search::subdivisions(std::hint::black_box("Tokyo"), &[]).is_empty() && '
+            'choros::group::by_code(std::hint::black_box("EU")).is_some() && '
+            'choros::locale::by_language(std::hint::black_box("pt")).is_some() && '
+            'choros::geo::shares_border(std::hint::black_box("BR"), std::hint::black_box("AR")) && '
+            'choros::historic::by_code(std::hint::black_box("SUHH")).is_some() && '
+            'choros::preferences::by_country(std::hint::black_box("BR")).is_some() && '
+            'choros::travel::by_country(std::hint::black_box("JP")).is_some() && '
+            'choros::phone::validate_e164(std::hint::black_box("+5511961234567")) && '
+            'choros::address::validate_postal_code(std::hint::black_box("US"), std::hint::black_box("94043"))',
         ),
     }
 
@@ -1403,6 +1833,7 @@ def measure_rust(
         and (c != "timezone" or need_timezone)
         and (c != "names" or need_names)
         and (c != "search" or need_search)
+        and (c not in EXTENDED_CONSUMERS or need_extended)
     ]
     for consumer in active_consumers:
         needs_extern, expr = consumer_bodies[consumer]
@@ -1451,6 +1882,7 @@ def measure_rust(
         and (c.suite != "timezone" or has_timezone)
         and (c.suite != "names" or has_names)
         and (c.suite != "search" or has_search)
+        and (c.suite != "extended" or has_extended)
     ]
     if not supported_cases:
         return footprints, []
@@ -1461,10 +1893,37 @@ def measure_rust(
     need_names_conf = any(c.name == "conformance.names" for c in supported_cases)
     need_search_conf = has_search and any(c.name == "conformance.search" for c in supported_cases)
     day_helper = (
-        "fn day(y: i32, m: u8, d: u8) -> choros::Date { choros::Date::new(y, m, d).unwrap() }\n"
-        if need_holidays
+        "#[allow(dead_code)]\nfn day(y: i32, m: u8, d: u8) -> choros::Date { choros::Date::new(y, m, d).unwrap() }\n"
+        if (need_holidays or need_extended)
         else ""
     )
+    ext_helpers_rs = ""
+    ext_init_rs = ""
+    if need_extended:
+        ext_helpers_rs = """
+static ACCEPT_SUPPORTED: std::sync::OnceLock<Vec<choros::locale::Tag>> = std::sync::OnceLock::new();
+#[allow(dead_code)]
+fn accept_supported() -> &'static [choros::locale::Tag] {
+    ACCEPT_SUPPORTED.get().expect("initialized")
+}
+#[allow(dead_code)]
+static US_ADDR_INPUT: choros::address::Input<'static> = choros::address::Input {
+    name: "Jane Doe",
+    organization: "",
+    street_lines: &["1600 Amphitheatre Pkwy"],
+    dependent_locality: "",
+    city: "Mountain View",
+    state: "CA",
+    postal_code: "94043",
+    sorting_code: "",
+};
+"""
+        ext_init_rs = """    let _ = ACCEPT_SUPPORTED.set(vec![
+        choros::locale::parse_bcp47("en-US").unwrap(),
+        choros::locale::parse_bcp47("pt-BR").unwrap(),
+        choros::locale::parse_bcp47("es").unwrap(),
+    ]);
+"""
     hol_conf_code = "#[allow(dead_code)]\nfn run_holiday_conformance() -> bool { true }"
     if need_holiday_conf:
         h_entries = ",\n    ".join(
@@ -1743,6 +2202,7 @@ fn snap() -> (u64, u64) {{
 }}
 
 {day_helper}
+{ext_helpers_rs}
 {conf_code}
 {hol_conf_code}
 {tz_conf_code}
@@ -1761,7 +2221,7 @@ fn main() {{
     let mut args = std::env::args().skip(1);
     let name = args.next().expect("case");
     let n: u64 = args.next().expect("iters").parse().expect("u64");
-
+{ext_init_rs}
     let (b0, c0) = snap();
     let t0 = Instant::now();
     let ok = std::hint::black_box(dispatch(&name));
@@ -1865,6 +2325,11 @@ def measure_python(
     need_names = has_names and any(c.suite == "names" for c in cases)
     has_search = (pkg_dir / "search.py").is_file()
     need_search = has_search and any(c.suite == "search" for c in cases)
+    has_extended = all(
+        (pkg_dir / f"{m}.py").is_file()
+        for m in ("group", "locale", "geo", "historic", "preferences", "travel", "phone", "address")
+    )
+    need_extended = has_extended and any(c.suite == "extended" for c in cases)
     consumer_imports = {
         "baseline": "",
         "country": "import choros.country",
@@ -1874,7 +2339,21 @@ def measure_python(
         "timezone": "import choros.timezone",
         "names": "import choros.names",
         "search": "import choros.search",
+        "group": "import choros.group",
+        "locale": "import choros.locale",
+        "geo": "import choros.geo",
+        "historic": "import choros.historic",
+        "preferences": "import choros.preferences",
+        "travel": "import choros.travel",
+        "phone": "import choros.phone",
+        "address": "import choros.address",
         "base_all": "import choros.country, choros.currency, choros.subdivision",
+        "all_catalogs": (
+            "import choros.country, choros.currency, choros.subdivision, choros.holidays, "
+            "choros.timezone, choros.names, choros.search, choros.group, choros.locale, "
+            "choros.geo, choros.historic, choros.preferences, choros.travel, choros.phone, "
+            "choros.address; choros.search.languages('pt'); choros.search.subdivisions('Tokyo')"
+        ),
     }
 
     footprints: list[dict] = []
@@ -1885,6 +2364,7 @@ def measure_python(
         and (c != "timezone" or need_timezone)
         and (c != "names" or need_names)
         and (c != "search" or need_search)
+        and (c not in EXTENDED_CONSUMERS or need_extended)
     ]
     for consumer in active_consumers:
         stmt = consumer_imports[consumer]
@@ -1957,6 +2437,7 @@ def measure_python(
         and (c.suite != "timezone" or has_timezone)
         and (c.suite != "names" or has_names)
         and (c.suite != "search" or has_search)
+        and (c.suite != "extended" or has_extended)
     ]
     if not supported_cases:
         return footprints, []
@@ -1983,7 +2464,14 @@ def measure_python(
     hol_import = "from choros import holidays\n" if need_holidays else ""
     tz_import = "from choros import Coordinates, timezone\n" if need_timezone else ""
     name_import = "from choros import names\n" if need_names else ""
-    search_import = "from choros import search\n" if need_search else ""
+    search_import = "from choros import search\n" if (need_search or need_extended) else ""
+    ext_import = (
+        "from choros import AddressInput, Coordinates, address, geo, group, historic, locale, phone, preferences, travel\n"
+        'ACCEPT_SUPPORTED = (locale.parse_bcp47("en-US"), locale.parse_bcp47("pt-BR"), locale.parse_bcp47("es"))\n'
+        'US_ADDR_INPUT = AddressInput(name="Jane Doe", street_lines=("1600 Amphitheatre Pkwy",), city="Mountain View", state="CA", postal_code="94043")\n'
+        if need_extended
+        else ""
+    )
 
     runner.write_text(
         f"""import datetime
@@ -1991,7 +2479,7 @@ import sys
 import time
 import tracemalloc
 from choros import country, currency, subdivision
-{name_import}{search_import}{hol_import}{tz_import}
+{name_import}{search_import}{hol_import}{tz_import}{ext_import}
 day = datetime.date
 CONF_TABLE = {conf_data}
 HOL_TABLE = {hol_data}
@@ -2364,7 +2852,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument(
         "--suite",
-        choices=("base", "holidays", "timezone", "names", "search", "all"),
+        choices=("base", "holidays", "timezone", "names", "search", "extended", "all"),
         default="base",
         help="benchmark suite to run (default: base)",
     )

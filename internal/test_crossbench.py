@@ -14,6 +14,7 @@ class CrossBenchTests(unittest.TestCase):
         timezone = crossbench.select_cases("timezone")
         names = crossbench.select_cases("names")
         search = crossbench.select_cases("search")
+        extended = crossbench.select_cases("extended")
         both = crossbench.select_cases("all")
 
         self.assertTrue(all(c.suite == "base" for c in base))
@@ -25,8 +26,13 @@ class CrossBenchTests(unittest.TestCase):
         self.assertTrue(any(c.name == "conformance.names" for c in names))
         self.assertTrue(all(c.suite == "search" for c in search))
         self.assertTrue(any(c.name == "conformance.search" for c in search))
+        self.assertTrue(all(c.suite == "extended" for c in extended))
+        self.assertTrue(any(c.name == "phone.parse_e164" for c in extended))
+        self.assertTrue(any(c.name == "address.render" for c in extended))
+        self.assertTrue(any(c.name == "search.subdivisions.text" for c in extended))
         self.assertEqual(
-            len(both), len(base) + len(holidays) + len(timezone) + len(names) + len(search)
+            len(both),
+            len(base) + len(holidays) + len(timezone) + len(names) + len(search) + len(extended),
         )
         with self.assertRaises(ValueError):
             crossbench.select_cases("unknown")
