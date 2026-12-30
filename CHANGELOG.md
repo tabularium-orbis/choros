@@ -5,6 +5,11 @@ This project uses CalVer tags (`v1.YYYYMMDD.N`).
 
 ## [Unreleased]
 
+## [v1.20261230.0] - 2026-12-30
+
+### Added
+- `phone.json` (`libphonenumber` dialing metadata, national-prefix parsing/transform rules, number-type patterns, and formatting rules across 243 territories) and 329 conformance cases across 13 `phone.*` functions (4,669 total across 102 functions) in `choros-data-<tag>.tar.gz`. The Go API is unchanged.
+
 ## [v1.20261229.5] - 2026-12-29
 
 ### Added
