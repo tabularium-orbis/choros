@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/tabularium-orbis/choros"
+	"github.com/tabularium-orbis/choros/address"
 	"github.com/tabularium-orbis/choros/currency"
 	"github.com/tabularium-orbis/choros/geo"
 	"github.com/tabularium-orbis/choros/group"
@@ -500,5 +501,22 @@ func TestPhoneRoundTrip(t *testing.T) {
 	}
 	if byCC["BR"].SpecificPattern != "" {
 		t.Errorf("BR unexpectedly exported specific_pattern: %q", byCC["BR"].SpecificPattern)
+	}
+}
+
+func TestAddressRoundTrip(t *testing.T) {
+	cat := decode[addressCatalog](t, exported(t)["address.json"])
+	if !reflect.DeepEqual(cat.Formats, address.All()) {
+		t.Error("address.json formats differ from address.All")
+	}
+	for _, c := range choros.All() {
+		want := address.Subdivisions(c.Alpha2)
+		got := cat.Subdivisions[c.Alpha2]
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("address.json subdivisions[%s] differ", c.Alpha2)
+		}
+	}
+	if _, ok := exported(t)["LICENSES/CC-BY-4.0.txt"]; !ok {
+		t.Error("archive missing LICENSES/CC-BY-4.0.txt")
 	}
 }

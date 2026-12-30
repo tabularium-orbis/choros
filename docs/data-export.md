@@ -24,6 +24,7 @@ Pin a release and its checksum. Published files are never replaced.
 | `preferences.json` | CLDR regional defaults per country: preferred language, measurement, temperature, paper, currency/number formatting, clock, date order/format, calendar, numbering system, week start, and weekend days |
 | `travel.json` | Country driving side, electrical supplies, emergency numbers/patterns, plug usage citations, and A–O plug and socket specifications |
 | `phone.json` | `libphonenumber` country dialing metadata, national-prefix parsing/transform rules, number-type patterns, and domestic/international formatting rules |
+| `address.json` | Google Address Data Service (`libaddressinput`, CC BY 4.0) country address templates, required/uppercase fields, postal regexes/examples, and subdivision postal/name metadata |
 | `names.json` | Localized display names and locale fallback tables |
 | `conformance.json` | Calls and their expected results |
 | `LICENSE`, `NOTICE`, `LICENSES/`, `docs/data-licenses.md` | Terms and required attributions. Keep them with the data. |
@@ -148,6 +149,15 @@ then resolve ISO 639-2/3 aliases from `locales.json` (`language_aliases`). For
   entries in `country` order. Shared calling-code territories without their own
   `formats` inherit from the calling code's first territory. Invalid parse calls
   return `error: "invalid_number"`.
+- **`address.json`:** contains `formats` (`address.All()`, sorted by `country`)
+  and `subdivisions` (per-country `libaddressinput` subdivision keys, ISO 3166-2
+  codes, localized/Latin names, and postal prefix patterns; licensed under
+  **CC BY 4.0**, text bundled in `LICENSES/CC-BY-4.0.txt`). Postal code
+  validation trims whitespace and ASCII-uppercases inputs before matching.
+  `render` and `render_latin` apply uppercase field rules, expand `%A` into one
+  line per non-empty street line, and omit empty lines. `validate` reports
+  missing required fields in `required` order, followed by `invalid_postal_code`
+  or `postal_code_state_mismatch` (or `unknown_country` for unrecognized codes).
 
 ## Ranked search
 
@@ -200,6 +210,13 @@ Empty or unmatched queries return an empty list `[]`.
 - **`search.groups`:** Trim input first. Exact group codes take precedence over
   text. Text labels come from `code`, `name`, `category`, and `names.json` `groups`.
   Ties sort by `code`.
+- **`search.subdivisions`:** Trim input first, with optional country-code filter
+  list. Exact ISO 3166-2 codes take precedence (respecting the country filter);
+  when countries are provided and the query has no `-`, exact `<CC>-<UPPER>`
+  suffix matches take precedence over text. Text labels come from
+  `subdivisions.json` `name` (full, before `[`, inside `[...]`, and before `,`)
+  plus `address.json` `subdivisions` `name` and `latin_name` for matching ISO
+  3166-2 codes. Ties sort by `code`.
 
 ## Test cases
 

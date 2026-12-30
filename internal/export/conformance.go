@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/tabularium-orbis/choros"
+	"github.com/tabularium-orbis/choros/address"
 	"github.com/tabularium-orbis/choros/currency"
 	"github.com/tabularium-orbis/choros/geo"
 	"github.com/tabularium-orbis/choros/group"
@@ -63,6 +64,7 @@ func conformance() []testCase {
 	s.preferences()
 	s.travel()
 	s.phone()
+	s.address()
 	s.localizedNames()
 	s.search()
 	return s
@@ -622,6 +624,56 @@ func (s *suite) search() {
 		}
 		s.add("search.groups", out, q)
 	}
+
+	subQueries := []struct {
+		query     string
+		countries []choros.Alpha2
+	}{
+		{"", nil},
+		{"  ", nil},
+		{"zzzzzzzzzz", nil},
+		{"BR-SP", nil},
+		{"br-sp", nil},
+		{" US-CA ", nil},
+		{"BR-SP", []choros.Alpha2{"BR"}},
+		{"BR-SP", []choros.Alpha2{"US"}},
+		{"CA", []choros.Alpha2{"US"}},
+		{"sp", []choros.Alpha2{"br"}},
+		{"CA", []choros.Alpha2{"US", "BR"}},
+		{"CA", []choros.Alpha2{"ZZ"}},
+		{"Cataluña", nil},
+		{"Catalunya", nil},
+		{"Madrid", []choros.Alpha2{"ES"}},
+		{"Tokyo", nil},
+		{"東京都", nil},
+		{"Tokyo", []choros.Alpha2{"JP"}},
+		{"Osaka", []choros.Alpha2{"JP"}},
+		{"Seoul", []choros.Alpha2{"KR"}},
+		{"서울", []choros.Alpha2{"KR"}},
+		{"Guangdong", []choros.Alpha2{"CN"}},
+		{"广东", []choros.Alpha2{"CN"}},
+		{"Bayern", []choros.Alpha2{"DE"}},
+		{"Sao Paulo", []choros.Alpha2{"BR"}},
+		{"São Paulo", nil},
+		{"Califronia", []choros.Alpha2{"US"}},
+		{"Sao Pualo", []choros.Alpha2{"BR"}},
+	}
+	for _, tc := range subQueries {
+		matches := search.Subdivisions(tc.query, tc.countries...)
+		out := make([]string, len(matches))
+		for i, sub := range matches {
+			out[i] = string(sub.Code)
+		}
+		if len(tc.countries) == 0 {
+			s.add("search.subdivisions", out, tc.query)
+		} else {
+			cs := make([]string, len(tc.countries))
+			for i, cc := range tc.countries {
+				cs[i] = string(cc)
+			}
+			s.add("search.subdivisions", out, tc.query, cs)
+		}
+	}
 }
 
 func (s *suite) geo() {
@@ -1011,5 +1063,135 @@ func (s *suite) phone() {
 	} {
 		uri, ok := (phone.Number{E164: tc[0]}).RFC3966(tc[1])
 		s.lookup("phone.rfc3966", uri, ok, tc[0], tc[1])
+	}
+}
+
+func (s *suite) address() {
+	for _, in := range codeInputs("BR", "US", "GB", "JP", "DE", "IE", "HK", "AX") {
+		f, ok := address.ByCountry(choros.Alpha2(in))
+		s.lookup("address.by_country", string(f.Country), ok, in)
+	}
+	for _, tc := range [][2]string{
+		{"BR", "Z"}, {"br", "S"}, {"BR", "C"}, {"BR", "N"},
+		{"US", "A"}, {"US", "Z"}, {"IE", "Z"}, {"HK", "Z"}, {"ZZ", "C"},
+	} {
+		s.add("address.requires_field", address.RequiresField(choros.Alpha2(tc[0]), address.Field(tc[1])), tc[0], tc[1])
+	}
+	for _, in := range []string{"BR", "br", "US", "JP", "CA", "DE", "ZZ", ""} {
+		subs := address.Subdivisions(choros.Alpha2(in))
+		out := make([]string, len(subs))
+		for i, sub := range subs {
+			out[i] = sub.Key
+		}
+		s.add("address.subdivisions", out, in)
+	}
+	for _, in := range []string{"BR-SP", "br-sp", "US-CA", "JP-13", "DE-BY", "BR-INVALID", "ZZ-ZZ", ""} {
+		sub, ok := address.BySubdivision(subdivision.Code(in))
+		s.lookup("address.by_subdivision", sub.Key, ok, in)
+	}
+	for _, tc := range [][2]string{
+		{"BR", "01310-100"}, {" br ", " 01310-100 "}, {"BR", "01310"}, {"BR", "ABCDE"}, {"BR", "  "},
+		{"US", "94043"}, {"US", "94043-1234"}, {"US", "9404"},
+		{"GB", " sw1a 1aa "}, {"GB", "ſw1a 1aa"},
+		{"CA", "k1a 0b1"}, {"NL", "1234 ab"},
+		{"JP", "154-0023"}, {"DE", "10117"}, {"IE", "D02 X285"}, {"IE", "02108"},
+		{"HK", "999077"}, {"AX", "22100"}, {"AS", "96799-1234"}, {"ZZ", "12345"},
+	} {
+		s.add("address.validate_postal_code", address.ValidatePostalCode(choros.Alpha2(tc[0]), tc[1]), tc[0], tc[1])
+	}
+	for _, tc := range [][3]string{
+		{"BR", "SP", "01310-100"}, {"BR", "SP", "20040-002"},
+		{"BR", "São Paulo", "13000-000"}, {"BR", "Sao Paulo", "20040-002"},
+		{"BR", "BR-RJ", "20040-002"}, {" br ", " br-sp ", " 01310-100 "},
+		{"BR", "", "01310-100"}, {"BR", "unknown", "01310-100"},
+		{"US", "CA", "94043"}, {"US", "CA", "10001"},
+		{"CA", "ON", "k1a 0b1"}, {"CA", "BC", "k1a 0b1"},
+		{"JP", "Tokyo", "154-0023"}, {"JP", "Tokyo", "530-0001"},
+		{"ZZ", "SP", "01310-100"},
+	} {
+		s.add(
+			"address.validate_subdivision_postal_code",
+			address.ValidateSubdivisionPostalCode(choros.Alpha2(tc[0]), tc[1], tc[2]),
+			tc[0], tc[1], tc[2],
+		)
+	}
+
+	inputToMap := func(in address.Input) map[string]any {
+		m := map[string]any{}
+		if in.Name != "" {
+			m["name"] = in.Name
+		}
+		if in.Organization != "" {
+			m["organization"] = in.Organization
+		}
+		if len(in.StreetLines) > 0 {
+			m["street_lines"] = in.StreetLines
+		}
+		if in.DependentLocality != "" {
+			m["dependent_locality"] = in.DependentLocality
+		}
+		if in.City != "" {
+			m["city"] = in.City
+		}
+		if in.State != "" {
+			m["state"] = in.State
+		}
+		if in.PostalCode != "" {
+			m["postal_code"] = in.PostalCode
+		}
+		if in.SortingCode != "" {
+			m["sorting_code"] = in.SortingCode
+		}
+		return m
+	}
+
+	renderCases := []struct {
+		country string
+		input   address.Input
+	}{
+		{"US", address.Input{Name: "Jane Doe", StreetLines: []string{"1600 Amphitheatre Pkwy"}, City: "Mountain View", State: "CA", PostalCode: "94043"}},
+		{"us", address.Input{StreetLines: []string{"1 Main St"}, City: "Miami", PostalCode: "33101"}},
+		{"BR", address.Input{Name: "Maria Silva", StreetLines: []string{"Av. Paulista, 1578"}, DependentLocality: "Bela Vista", City: "São Paulo", State: "SP", PostalCode: "01310-200"}},
+		{"DE", address.Input{Name: "Max Mustermann", StreetLines: []string{"Unter den Linden 1"}, PostalCode: "10117", City: "Berlin"}},
+		{"JP", address.Input{PostalCode: "154-0023", State: "Tokyo", StreetLines: []string{"1-2-3 Setagaya"}, Name: "Taro Yamada"}},
+		{"AX", address.Input{StreetLines: []string{"Torggatan 1"}, PostalCode: "22100", City: "Mariehamn"}},
+		{"GI", address.Input{}},
+		{"ZZ", address.Input{Name: "Ada", StreetLines: []string{"Main St"}, City: "London"}},
+	}
+	for _, tc := range renderCases {
+		m := inputToMap(tc.input)
+		lines := address.Render(choros.Alpha2(tc.country), tc.input)
+		if lines == nil {
+			lines = []string{}
+		}
+		s.add("address.render", lines, tc.country, m)
+
+		latin := address.RenderLatin(choros.Alpha2(tc.country), tc.input)
+		if latin == nil {
+			latin = []string{}
+		}
+		s.add("address.render_latin", latin, tc.country, m)
+	}
+
+	validateCases := []struct {
+		country string
+		input   address.Input
+	}{
+		{"US", address.Input{StreetLines: []string{" ", "\t"}, City: "  ", PostalCode: "123"}},
+		{"US", address.Input{StreetLines: []string{"", "Main St"}, City: "Boston", State: "MA", PostalCode: " "}},
+		{"US", address.Input{StreetLines: []string{"", "Main St"}, City: "Boston", State: "MA", PostalCode: "02108"}},
+		{"US", address.Input{StreetLines: []string{"1 Main St"}, City: "San Francisco", State: "CA", PostalCode: "10001"}},
+		{"IE", address.Input{StreetLines: []string{"", "Main St"}, City: "Dublin", PostalCode: " "}},
+		{"IE", address.Input{StreetLines: []string{"", "Main St"}, City: "Dublin", PostalCode: "02108"}},
+		{"HK", address.Input{StreetLines: []string{"1 Main St"}, City: "Hong Kong", State: "HK", PostalCode: "02108"}},
+		{"ZZ", address.Input{StreetLines: []string{"1 Main St"}, City: "Nowhere"}},
+	}
+	for _, tc := range validateCases {
+		issues := address.Validate(choros.Alpha2(tc.country), tc.input)
+		out := make([][2]string, len(issues))
+		for i, iss := range issues {
+			out[i] = [2]string{string(iss.Field), string(iss.Code)}
+		}
+		s.add("address.validate", out, tc.country, inputToMap(tc.input))
 	}
 }

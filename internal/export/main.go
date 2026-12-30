@@ -120,6 +120,7 @@ func build(root, version string) ([]file, error) {
 		{"preferences.json", preferencesData()},
 		{"travel.json", travelData()},
 		{"phone.json", phoneCat},
+		{"address.json", addressData()},
 		{"names.json", map[string]any{
 			"locales":          namedata.SupportedLocales,
 			"aliases":          namedata.LocaleAliases,
@@ -147,6 +148,7 @@ func build(root, version string) ([]file, error) {
 		"LICENSE",
 		"NOTICE",
 		"LICENSES/Apache-2.0.txt",
+		"LICENSES/CC-BY-4.0.txt",
 		"LICENSES/LGPL-2.1-or-later.txt",
 		"LICENSES/Unicode-3.0.txt",
 		"docs/data-licenses.md",
