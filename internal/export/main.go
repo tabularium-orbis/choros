@@ -99,6 +99,10 @@ func build(root, version string) ([]file, error) {
 	if err != nil {
 		return nil, fmt.Errorf("export: locales.json: %w", err)
 	}
+	phoneCat, err := phoneData(root)
+	if err != nil {
+		return nil, fmt.Errorf("export: phone.json: %w", err)
+	}
 	var files []file
 	for _, f := range []struct {
 		name  string
@@ -115,6 +119,7 @@ func build(root, version string) ([]file, error) {
 		{"historic.json", historicData()},
 		{"preferences.json", preferencesData()},
 		{"travel.json", travelData()},
+		{"phone.json", phoneCat},
 		{"names.json", map[string]any{
 			"locales":          namedata.SupportedLocales,
 			"aliases":          namedata.LocaleAliases,

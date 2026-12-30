@@ -598,6 +598,7 @@ def encode_base_conformance(cases: list[dict]) -> list[tuple[int, str, str, str,
                 "historic.",
                 "preferences.",
                 "travel.",
+                "phone.",
             )
         ):
             continue

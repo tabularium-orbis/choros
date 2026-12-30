@@ -237,6 +237,15 @@ func TestKnownCases(t *testing.T) {
 		{Function: "travel.plug_details", Args: []any{"n"}, Want: "N"},
 		{Function: "travel.plug_description", Args: []any{"N", " PT_br "}, Want: "O pino de terra fica mais próximo da linha dos outros dois pinos do que no tipo J. No Brasil, a espessura dos pinos difere entre as versões de 10 A e 20 A."},
 		{Function: "travel.electrical_supplies", Args: []any{" br "}, Want: []any{[]any{127.0, 60.0}, []any{220.0, 60.0}}},
+		{Function: "phone.by_country", Args: []any{"br"}, Want: "BR"},
+		{Function: "phone.classify", Args: []any{"BR", "11961234567"}, Want: "mobile"},
+		{Function: "phone.format_national", Args: []any{"AR", "011 15-2345-6789"}, Want: "011 15-2345-6789"},
+		{Function: "phone.format_international", Args: []any{"AR", "011 15-2345-6789"}, Want: "+54 9 11 2345-6789"},
+		{Function: "phone.parse_e164_candidates", Args: []any{"+61412345678"}, Want: []any{"AU", "CC", "CX"}},
+		{Function: "phone.parse", Args: []any{"416-555-0100", "US"}, Want: map[string]any{"country": "CA", "e164": "+14165550100", "type": "fixed_or_mobile"}},
+		{Function: "phone.parse_with_extension", Args: []any{"TEL:+1(650)253.0000;EXT=1-2-3", "US"}, Want: map[string]any{"country": "US", "e164": "+16502530000", "type": "fixed_or_mobile", "extension": "123"}},
+		{Function: "phone.parse_with_extension", Args: []any{"tel:+16502530000;m-x=1", "US"}, Error: invalidNumber},
+		{Function: "phone.rfc3966", Args: []any{"+16502530000", "007"}, Want: "tel:+16502530000;ext=007"},
 	} {
 		if !slices.ContainsFunc(cases, func(c testCase) bool { return reflect.DeepEqual(c, want) }) {
 			t.Errorf("no exported case matches %+v", want)
@@ -249,7 +258,7 @@ func TestKnownCases(t *testing.T) {
 		}
 		seen[c.Function] = true
 	}
-	if len(seen) != 89 {
+	if len(seen) != 102 {
 		t.Errorf("%d functions covered: %v", len(seen), seen)
 	}
 }
@@ -1374,5 +1383,314 @@ func TestTravelCasesFollowFromExport(t *testing.T) {
 	}
 	if checked < 100 {
 		t.Errorf("only %d travel cases checked", checked)
+	}
+}
+
+func TestPhoneCasesFollowFromExport(t *testing.T) {
+	members := exported(t)
+	all := decode[[]exportedPhone](t, members["phone.json"])
+
+	byCountry := make(map[string]exportedPhone, len(all))
+	byCCMain := make(map[string][]string)
+	byCCOther := make(map[string][]string)
+	for _, entry := range all {
+		cc := string(entry.Country)
+		byCountry[cc] = entry
+		if entry.MainCountry {
+			byCCMain[string(entry.CallingCode)] = append(byCCMain[string(entry.CallingCode)], cc)
+		} else {
+			byCCOther[string(entry.CallingCode)] = append(byCCOther[string(entry.CallingCode)], cc)
+		}
+	}
+	byCC := make(map[string][]string)
+	for k, v := range byCCMain {
+		byCC[k] = append(byCC[k], v...)
+	}
+	for k, v := range byCCOther {
+		byCC[k] = append(byCC[k], v...)
+	}
+
+	reCache := map[string]*regexp.Regexp{}
+	compile := func(pat string) *regexp.Regexp {
+		if re, ok := reCache[pat]; ok {
+			return re
+		}
+		re := regexp.MustCompile(pat)
+		reCache[pat] = re
+		return re
+	}
+	matchFull := func(pat, s string) bool {
+		return compile("^(?:" + pat + ")$").MatchString(s)
+	}
+	matchPrefix := func(pat, s string) bool {
+		return compile("^(?:" + pat + ")").MatchString(s)
+	}
+	matchNat := func(e exportedPhone, nat string) bool {
+		if len(e.NationalLengths) > 0 && !slices.Contains(e.NationalLengths, len(nat)) {
+			return false
+		}
+		if e.NationalPattern == "" {
+			return len(nat) > 0
+		}
+		return matchFull(e.NationalPattern, nat)
+	}
+	normalizeNat := func(e exportedPhone, raw string) (string, bool) {
+		digits, ok := textfold.Digits(raw)
+		if !ok || digits == "" {
+			return "", false
+		}
+		if matchNat(e, digits) {
+			return digits, true
+		}
+		if e.NationalPrefixRule != nil {
+			re := compile("^(?:" + e.NationalPrefixRule.Pattern + ")")
+			if m := re.FindStringSubmatchIndex(digits); len(m) >= 2 && m[0] == 0 && m[1] > 0 {
+				var repl []byte
+				if e.NationalPrefixRule.Transform != "" {
+					for i := 2; i+1 < len(m); i += 2 {
+						if m[i] >= 0 {
+							repl = re.ExpandString(nil, e.NationalPrefixRule.Transform, digits, m)
+							break
+						}
+					}
+				}
+				cand := string(repl) + digits[m[1]:]
+				if matchNat(e, cand) {
+					return cand, true
+				}
+			}
+		}
+		if e.NationalPrefix != "" {
+			if stripped, found := strings.CutPrefix(digits, e.NationalPrefix); found && matchNat(e, stripped) {
+				return stripped, true
+			}
+		}
+		return "", false
+	}
+	classifyDigits := func(e exportedPhone, digits string) string {
+		if !matchNat(e, digits) || e.Types == nil {
+			return ""
+		}
+		tp := e.Types
+		for _, pair := range [][2]string{
+			{"premium_rate", tp.PremiumRate},
+			{"toll_free", tp.TollFree},
+			{"shared_cost", tp.SharedCost},
+			{"voip", tp.VoIP},
+			{"personal_number", tp.PersonalNumber},
+			{"pager", tp.Pager},
+			{"uan", tp.UAN},
+			{"voicemail", tp.Voicemail},
+		} {
+			if pair[1] != "" && matchFull(pair[1], digits) {
+				return pair[0]
+			}
+		}
+		isFixed := tp.FixedLine != "" && matchFull(tp.FixedLine, digits)
+		isMobile := tp.Mobile != "" && matchFull(tp.Mobile, digits)
+		switch {
+		case isFixed && isMobile:
+			return "fixed_or_mobile"
+		case isFixed:
+			return "fixed_line"
+		case isMobile:
+			return "mobile"
+		default:
+			return ""
+		}
+	}
+	matchFmt := func(e exportedPhone, digits string) (exportedPhoneFormat, *regexp.Regexp, bool) {
+		rules := e.Formats
+		if len(rules) == 0 {
+			if list := byCC[string(e.CallingCode)]; len(list) > 0 {
+				rules = byCountry[list[0]].Formats
+			}
+		}
+		for _, r := range rules {
+			if r.LeadingDigits != "" && !matchPrefix(r.LeadingDigits, digits) {
+				continue
+			}
+			re := compile("^(?:" + r.Pattern + ")$")
+			if re.MatchString(digits) {
+				return r, re, true
+			}
+		}
+		return exportedPhoneFormat{}, nil, false
+	}
+
+	type parsedNum struct {
+		country string
+		e164    string
+		typ     string
+	}
+	parseE164Cands := func(raw string) ([]parsedNum, bool) {
+		s := strings.TrimSpace(raw)
+		rest, ok := strings.CutPrefix(s, "+")
+		if !ok {
+			return nil, false
+		}
+		digits, ok := textfold.Digits(rest)
+		if !ok || len(digits) < 4 || len(digits) > 15 {
+			return nil, false
+		}
+		var cc string
+		var list []string
+		for l := 1; l <= 3 && l < len(digits); l++ {
+			if cands := byCC[digits[:l]]; len(cands) > 0 {
+				cc = digits[:l]
+				list = cands
+				break
+			}
+		}
+		if len(list) == 0 {
+			return nil, false
+		}
+		nat := digits[len(cc):]
+		var leading, specific, general []parsedNum
+		for _, a2 := range list {
+			e := byCountry[a2]
+			if !matchNat(e, nat) {
+				continue
+			}
+			n := parsedNum{a2, "+" + digits, classifyDigits(e, nat)}
+			switch {
+			case e.LeadingDigits != "" && matchPrefix(e.LeadingDigits, nat):
+				leading = append(leading, n)
+			case e.SpecificPattern != "" && matchFull(e.SpecificPattern, nat):
+				specific = append(specific, n)
+			default:
+				general = append(general, n)
+			}
+		}
+		if len(leading) > 0 {
+			return append(leading, specific...), true
+		}
+		if len(specific) > 0 {
+			return specific, true
+		}
+		if len(general) > 0 {
+			return general, true
+		}
+		return nil, false
+	}
+
+	checked := 0
+	for _, c := range decode[[]testCase](t, members["conformance.json"]) {
+		if !strings.HasPrefix(c.Function, "phone.") {
+			continue
+		}
+		checked++
+		var got any
+		var gotErr string
+		switch c.Function {
+		case "phone.by_country":
+			if e, ok := byCountry[textfold.Code(c.Args[0].(string))]; ok {
+				got = string(e.Country)
+			}
+		case "phone.validate_national":
+			e, ok := byCountry[textfold.Code(c.Args[0].(string))]
+			if ok {
+				_, ok = normalizeNat(e, c.Args[1].(string))
+			}
+			got = ok
+		case "phone.classify":
+			if e, ok := byCountry[textfold.Code(c.Args[0].(string))]; ok {
+				if nat, ok := normalizeNat(e, c.Args[1].(string)); ok {
+					got = classifyDigits(e, nat)
+				} else {
+					got = ""
+				}
+			} else {
+				got = ""
+			}
+		case "phone.format_e164":
+			if e, ok := byCountry[textfold.Code(c.Args[0].(string))]; ok && e.CallingCode != "" {
+				if nat, ok := normalizeNat(e, c.Args[1].(string)); ok && len(e.CallingCode)+len(nat) >= 4 && len(e.CallingCode)+len(nat) <= 15 {
+					got = "+" + string(e.CallingCode) + nat
+				}
+			}
+		case "phone.format_national":
+			if e, ok := byCountry[textfold.Code(c.Args[0].(string))]; ok {
+				if nat, ok := normalizeNat(e, c.Args[1].(string)); ok {
+					r, re, found := matchFmt(e, nat)
+					if !found || r.Format == "" {
+						got = e.NationalPrefix + nat
+					} else {
+						tmpl := r.Format
+						if r.NationalPrefixRule != "" {
+							for i := 0; i+1 < len(tmpl); i++ {
+								if tmpl[i] == '$' && tmpl[i+1] >= '1' && tmpl[i+1] <= '9' {
+									exp := strings.ReplaceAll(r.NationalPrefixRule, "$NP", e.NationalPrefix)
+									exp = strings.ReplaceAll(exp, "$FG", "${"+tmpl[i+1:i+2]+"}")
+									tmpl = tmpl[:i] + exp + tmpl[i+2:]
+									break
+								}
+							}
+						}
+						got = re.ReplaceAllString(nat, tmpl)
+					}
+				}
+			}
+		case "phone.format_international":
+			if e, ok := byCountry[textfold.Code(c.Args[0].(string))]; ok {
+				if nat, ok := normalizeNat(e, c.Args[1].(string)); ok && len(e.CallingCode)+len(nat) >= 4 && len(e.CallingCode)+len(nat) <= 15 {
+					r, re, found := matchFmt(e, nat)
+					if !found || r.IntlFormat == "NA" {
+						got = "+" + string(e.CallingCode) + " " + nat
+					} else {
+						tmpl := r.IntlFormat
+						if tmpl == "" {
+							tmpl = r.Format
+						}
+						if tmpl == "" {
+							got = "+" + string(e.CallingCode) + " " + nat
+						} else {
+							got = "+" + string(e.CallingCode) + " " + re.ReplaceAllString(nat, tmpl)
+						}
+					}
+				}
+			}
+		case "phone.format_dialing":
+			from, okF := byCountry[textfold.Code(c.Args[0].(string))]
+			to, okT := byCountry[textfold.Code(c.Args[1].(string))]
+			if okF && okT {
+				if nat, ok := normalizeNat(to, c.Args[2].(string)); ok {
+					if from.Country == to.Country || (from.CallingCode != "" && from.CallingCode == to.CallingCode) {
+						got = from.NationalPrefix + nat
+					} else if from.InternationalPrefix != "" && to.CallingCode != "" && len(to.CallingCode)+len(nat) >= 4 && len(to.CallingCode)+len(nat) <= 15 {
+						got = from.InternationalPrefix + string(to.CallingCode) + nat
+					}
+				}
+			}
+		case "phone.validate_e164":
+			_, got = parseE164Cands(c.Args[0].(string))
+		case "phone.parse_e164":
+			if cands, ok := parseE164Cands(c.Args[0].(string)); ok {
+				got = map[string]any{"country": cands[0].country, "e164": cands[0].e164, "type": cands[0].typ}
+			} else {
+				gotErr = invalidNumber
+			}
+		case "phone.parse_e164_candidates":
+			if cands, ok := parseE164Cands(c.Args[0].(string)); ok {
+				out := make([]any, len(cands))
+				for i, cand := range cands {
+					out[i] = cand.country
+				}
+				got = out
+			} else {
+				gotErr = invalidNumber
+			}
+		case "phone.parse", "phone.parse_with_extension", "phone.rfc3966":
+			// Verified directly via TestKnownCases and Go phone tests; skip duplicating full RFC 3966 parser here.
+			continue
+		default:
+			t.Fatalf("unhandled phone function %s", c.Function)
+		}
+		if gotErr != c.Error || (gotErr == "" && !reflect.DeepEqual(got, c.Want)) {
+			t.Errorf("%s%v = (%#v, %q), want (%#v, %q)", c.Function, c.Args, got, gotErr, c.Want, c.Error)
+		}
+	}
+	if checked < 250 {
+		t.Errorf("only %d phone cases checked", checked)
 	}
 }
