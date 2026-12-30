@@ -13,12 +13,14 @@ import (
 	"unicode/utf8"
 
 	"github.com/tabularium-orbis/choros"
+	"github.com/tabularium-orbis/choros/address"
 	"github.com/tabularium-orbis/choros/currency"
 	"github.com/tabularium-orbis/choros/group"
 	"github.com/tabularium-orbis/choros/historic"
 	"github.com/tabularium-orbis/choros/holidays"
 	"github.com/tabularium-orbis/choros/internal/namedata"
 	"github.com/tabularium-orbis/choros/internal/textfold"
+	"github.com/tabularium-orbis/choros/subdivision"
 )
 
 // reader answers holiday cases from holidays.json alone, one day at a time.
@@ -246,6 +248,13 @@ func TestKnownCases(t *testing.T) {
 		{Function: "phone.parse_with_extension", Args: []any{"TEL:+1(650)253.0000;EXT=1-2-3", "US"}, Want: map[string]any{"country": "US", "e164": "+16502530000", "type": "fixed_or_mobile", "extension": "123"}},
 		{Function: "phone.parse_with_extension", Args: []any{"tel:+16502530000;m-x=1", "US"}, Error: invalidNumber},
 		{Function: "phone.rfc3966", Args: []any{"+16502530000", "007"}, Want: "tel:+16502530000;ext=007"},
+		{Function: "address.by_country", Args: []any{"br"}, Want: "BR"},
+		{Function: "address.validate_postal_code", Args: []any{"GB", " sw1a 1aa "}, Want: true},
+		{Function: "address.validate_subdivision_postal_code", Args: []any{"US", "CA", "10001"}, Want: false},
+		{Function: "address.by_subdivision", Args: []any{"br-sp"}, Want: "SP"},
+		{Function: "search.subdivisions", Args: []any{"Tokyo"}, Want: []any{"JP-13"}},
+		{Function: "search.subdivisions", Args: []any{"广东", []any{"CN"}}, Want: []any{"CN-GD"}},
+		{Function: "search.subdivisions", Args: []any{"CA", []any{"US"}}, Want: []any{"US-CA"}},
 	} {
 		if !slices.ContainsFunc(cases, func(c testCase) bool { return reflect.DeepEqual(c, want) }) {
 			t.Errorf("no exported case matches %+v", want)
@@ -258,7 +267,7 @@ func TestKnownCases(t *testing.T) {
 		}
 		seen[c.Function] = true
 	}
-	if len(seen) != 102 {
+	if len(seen) != 112 {
 		t.Errorf("%d functions covered: %v", len(seen), seen)
 	}
 }
@@ -1019,6 +1028,8 @@ func TestSearchCasesFollowFromExport(t *testing.T) {
 			got = searchScripts(c.Args[0].(string))
 		case "search.groups":
 			got = searchGroups(c.Args[0].(string))
+		case "search.subdivisions":
+			continue
 		default:
 			t.Fatalf("unhandled search function %s", c.Function)
 		}
@@ -1692,5 +1703,272 @@ func TestPhoneCasesFollowFromExport(t *testing.T) {
 	}
 	if checked < 250 {
 		t.Errorf("only %d phone cases checked", checked)
+	}
+}
+
+func TestAddressAndSubdivisionSearchFollowFromExport(t *testing.T) {
+	members := exported(t)
+	addrCat := decode[addressCatalog](t, members["address.json"])
+	subsList := decode[[]subdivision.Subdivision](t, members["subdivisions.json"])
+
+	byCountry := make(map[string]address.Format, len(addrCat.Formats))
+	for _, f := range addrCat.Formats {
+		byCountry[string(f.Country)] = f
+	}
+	bySubCode := make(map[string]address.SubdivisionFormat)
+	for _, list := range addrCat.Subdivisions {
+		for _, sub := range list {
+			if sub.Code != "" {
+				bySubCode[string(sub.Code)] = sub
+			}
+		}
+	}
+
+	subByCode := make(map[string]subdivision.Subdivision, len(subsList))
+	subLabels := make(map[string]map[string]struct{}, len(subsList))
+	addWord := func(dst map[string]struct{}, raw string) {
+		if s := textfold.Words(raw); s != "" {
+			dst[s] = struct{}{}
+		}
+	}
+	for _, sub := range subsList {
+		code := string(sub.Code)
+		subByCode[code] = sub
+		lbls := map[string]struct{}{}
+		addWord(lbls, sub.Name)
+		if before, rest, ok := strings.Cut(sub.Name, "["); ok {
+			addWord(lbls, before)
+			if alt, _, ok := strings.Cut(rest, "]"); ok {
+				addWord(lbls, alt)
+			}
+		}
+		if before, _, ok := strings.Cut(sub.Name, ","); ok {
+			addWord(lbls, before)
+		}
+		if extra, ok := bySubCode[code]; ok {
+			addWord(lbls, extra.Name)
+			addWord(lbls, extra.LatinName)
+		}
+		subLabels[code] = lbls
+	}
+
+	oneEdit := func(a, b string) bool {
+		if len(a) > len(b)+utf8.UTFMax || len(b) > len(a)+utf8.UTFMax {
+			return false
+		}
+		for a != "" && b != "" {
+			x, i := utf8.DecodeRuneInString(a)
+			y, j := utf8.DecodeRuneInString(b)
+			if x != y {
+				if a[i:] == b[j:] || a[i:] == b || a == b[j:] {
+					return true
+				}
+				u, k := utf8.DecodeRuneInString(a[i:])
+				v, l := utf8.DecodeRuneInString(b[j:])
+				return k > 0 && l > 0 && x == v && y == u && a[i+k:] == b[j+l:]
+			}
+			a, b = a[i:], b[j:]
+		}
+		return utf8.RuneCountInString(a)+utf8.RuneCountInString(b) == 1
+	}
+	bestRank := func(q string, labels map[string]struct{}) int {
+		word := " " + q
+		length := utf8.RuneCountInString(q)
+		best := 5
+		for l := range labels {
+			r := 5
+			switch {
+			case l == q:
+				r = 0
+			case strings.HasPrefix(l, q):
+				r = 1
+			case length >= 2 && strings.Contains(l, word):
+				r = 2
+			case length >= 3 && strings.Contains(l, q):
+				r = 3
+			case length >= 4 && oneEdit(q, l):
+				r = 4
+			}
+			if r < best {
+				best = r
+				if best == 0 {
+					return 0
+				}
+			}
+		}
+		return best
+	}
+
+	reCache := map[string]*regexp.Regexp{}
+	compile := func(pat string) *regexp.Regexp {
+		if re, ok := reCache[pat]; ok {
+			return re
+		}
+		re := regexp.MustCompile(pat)
+		reCache[pat] = re
+		return re
+	}
+	lookupSub := func(country choros.Alpha2, state string) (address.SubdivisionFormat, bool) {
+		list := addrCat.Subdivisions[country]
+		trimmed := strings.TrimSpace(state)
+		if len(list) == 0 || trimmed == "" {
+			return address.SubdivisionFormat{}, false
+		}
+		upper := strings.ToUpper(trimmed)
+		for _, sub := range list {
+			if sub.Key == trimmed || strings.ToUpper(sub.Key) == upper {
+				return sub, true
+			}
+			if sub.Code != "" {
+				cs := string(sub.Code)
+				if cs == upper {
+					return sub, true
+				}
+				if _, suffix, ok := strings.Cut(cs, "-"); ok && suffix == upper {
+					return sub, true
+				}
+			}
+		}
+		folded := textfold.Fold(trimmed)
+		if folded == "" {
+			return address.SubdivisionFormat{}, false
+		}
+		for _, sub := range list {
+			if (sub.Name != "" && textfold.Fold(sub.Name) == folded) ||
+				(sub.LatinName != "" && textfold.Fold(sub.LatinName) == folded) {
+				return sub, true
+			}
+		}
+		return address.SubdivisionFormat{}, false
+	}
+
+	checked := 0
+	for _, c := range decode[[]testCase](t, members["conformance.json"]) {
+		if !strings.HasPrefix(c.Function, "address.") && c.Function != "search.subdivisions" {
+			continue
+		}
+		checked++
+		var got any
+		switch c.Function {
+		case "address.by_country":
+			if f, ok := byCountry[textfold.Code(c.Args[0].(string))]; ok {
+				got = string(f.Country)
+			}
+		case "address.requires_field":
+			if f, ok := byCountry[textfold.Code(c.Args[0].(string))]; ok {
+				got = slices.Contains(f.Required, address.Field(c.Args[1].(string)))
+			} else {
+				got = false
+			}
+		case "address.subdivisions":
+			out := []any{}
+			if f, ok := byCountry[textfold.Code(c.Args[0].(string))]; ok {
+				for _, sub := range addrCat.Subdivisions[f.Country] {
+					out = append(out, sub.Key)
+				}
+			}
+			got = out
+		case "address.by_subdivision":
+			if sub, ok := bySubCode[textfold.Code(c.Args[0].(string))]; ok {
+				got = sub.Key
+			}
+		case "address.validate_postal_code":
+			valid := false
+			if f, ok := byCountry[textfold.Code(c.Args[0].(string))]; ok && f.PostalCodePattern != "" {
+				norm := textfold.Code(c.Args[1].(string))
+				valid = norm != "" && compile("^(?:"+f.PostalCodePattern+")$").MatchString(norm)
+			}
+			got = valid
+		case "address.validate_subdivision_postal_code":
+			valid := false
+			if f, ok := byCountry[textfold.Code(c.Args[0].(string))]; ok && f.PostalCodePattern != "" {
+				norm := textfold.Code(c.Args[2].(string))
+				if norm != "" && compile("^(?:"+f.PostalCodePattern+")$").MatchString(norm) {
+					sub, found := lookupSub(f.Country, c.Args[1].(string))
+					valid = !found || sub.PostalCodePattern == "" || compile("^(?:"+sub.PostalCodePattern+")").MatchString(norm)
+				}
+			}
+			got = valid
+		case "address.render", "address.render_latin", "address.validate":
+			continue
+		case "search.subdivisions":
+			raw := strings.TrimSpace(c.Args[0].(string))
+			var filter []string
+			if len(c.Args) > 1 {
+				for _, item := range c.Args[1].([]any) {
+					cc := textfold.Code(item.(string))
+					if choros.Alpha2(cc).IsValid() && !slices.Contains(filter, cc) {
+						filter = append(filter, cc)
+					}
+				}
+				if len(filter) == 0 {
+					got = []any{}
+					break
+				}
+			}
+			if raw == "" {
+				got = []any{}
+				break
+			}
+			if sub, ok := subByCode[textfold.Code(raw)]; ok {
+				if len(filter) == 0 || slices.Contains(filter, string(sub.Country)) {
+					got = []any{string(sub.Code)}
+				} else {
+					got = []any{}
+				}
+				break
+			}
+			if len(filter) > 0 && !strings.Contains(raw, "-") {
+				upper := textfold.UpperASCII(raw)
+				var exact []string
+				for _, cc := range filter {
+					if sub, ok := subByCode[cc+"-"+upper]; ok {
+						exact = append(exact, string(sub.Code))
+					}
+				}
+				if len(exact) > 0 {
+					slices.Sort(exact)
+					out := make([]any, len(exact))
+					for i, code := range exact {
+						out[i] = code
+					}
+					got = out
+					break
+				}
+			}
+			q := textfold.Words(raw)
+			if q == "" {
+				got = []any{}
+				break
+			}
+			type hit struct {
+				code string
+				rank int
+			}
+			var hits []hit
+			for _, sub := range subsList {
+				if len(filter) > 0 && !slices.Contains(filter, string(sub.Country)) {
+					continue
+				}
+				code := string(sub.Code)
+				if r := bestRank(q, subLabels[code]); r < 5 {
+					hits = append(hits, hit{code, r})
+				}
+			}
+			slices.SortFunc(hits, func(a, b hit) int {
+				return cmp.Or(cmp.Compare(a.rank, b.rank), cmp.Compare(a.code, b.code))
+			})
+			out := make([]any, len(hits))
+			for i, h := range hits {
+				out[i] = h.code
+			}
+			got = out
+		}
+		if !reflect.DeepEqual(got, c.Want) {
+			t.Errorf("%s%v = %#v, want %#v", c.Function, c.Args, got, c.Want)
+		}
+	}
+	if checked < 100 {
+		t.Errorf("only %d address/subdivision-search cases checked", checked)
 	}
 }

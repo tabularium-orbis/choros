@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/tabularium-orbis/choros"
+	"github.com/tabularium-orbis/choros/address"
 	"github.com/tabularium-orbis/choros/currency"
 	"github.com/tabularium-orbis/choros/geo"
 	"github.com/tabularium-orbis/choros/group"
@@ -612,4 +613,22 @@ func phoneData(root string) ([]exportedPhone, error) {
 		}
 	}
 	return out, nil
+}
+
+type addressCatalog struct {
+	Formats      []address.Format                              `json:"formats"`
+	Subdivisions map[choros.Alpha2][]address.SubdivisionFormat `json:"subdivisions"`
+}
+
+func addressData() addressCatalog {
+	subs := make(map[choros.Alpha2][]address.SubdivisionFormat)
+	for _, c := range choros.All() {
+		if list := address.Subdivisions(c.Alpha2); len(list) > 0 {
+			subs[c.Alpha2] = list
+		}
+	}
+	return addressCatalog{
+		Formats:      address.All(),
+		Subdivisions: subs,
+	}
 }
