@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"encoding/xml"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -16,6 +17,7 @@ import (
 	"github.com/tabularium-orbis/choros/historic"
 	"github.com/tabularium-orbis/choros/holidays"
 	"github.com/tabularium-orbis/choros/locale"
+	"github.com/tabularium-orbis/choros/phone"
 	"github.com/tabularium-orbis/choros/preferences"
 	"github.com/tabularium-orbis/choros/subdivision"
 	"github.com/tabularium-orbis/choros/timezone"
@@ -436,4 +438,178 @@ func travelData() travelCatalog {
 		Plugs:     plugs,
 		Sockets:   sockets,
 	}
+}
+
+type exportedPhone struct {
+	phone.Metadata
+	NationalPrefixRule *exportedNationalPrefixRule `json:"national_prefix_rule,omitempty"`
+	SpecificPattern    string                      `json:"specific_pattern,omitempty"`
+	Types              *exportedPhoneTypes         `json:"types,omitempty"`
+	Formats            []exportedPhoneFormat       `json:"formats,omitempty"`
+}
+
+type exportedNationalPrefixRule struct {
+	Pattern   string `json:"pattern"`
+	Transform string `json:"transform,omitempty"`
+}
+
+type exportedPhoneTypes struct {
+	FixedLine      string `json:"fixed_line,omitempty"`
+	Mobile         string `json:"mobile,omitempty"`
+	TollFree       string `json:"toll_free,omitempty"`
+	PremiumRate    string `json:"premium_rate,omitempty"`
+	SharedCost     string `json:"shared_cost,omitempty"`
+	VoIP           string `json:"voip,omitempty"`
+	PersonalNumber string `json:"personal_number,omitempty"`
+	Pager          string `json:"pager,omitempty"`
+	UAN            string `json:"uan,omitempty"`
+	Voicemail      string `json:"voicemail,omitempty"`
+}
+
+type exportedPhoneFormat struct {
+	Pattern            string `json:"pattern"`
+	Format             string `json:"format"`
+	IntlFormat         string `json:"intl_format,omitempty"`
+	LeadingDigits      string `json:"leading_digits,omitempty"`
+	NationalPrefixRule string `json:"np_rule,omitempty"`
+}
+
+func phoneData(root string) ([]exportedPhone, error) {
+	rawBytes, err := os.ReadFile(filepath.Join(root, "internal", "gen", "data", "libphonenumber_phone_metadata.xml"))
+	if err != nil {
+		return nil, err
+	}
+	type phoneDesc struct {
+		NationalNumberPattern string `xml:"nationalNumberPattern"`
+	}
+	type rawNumFormat struct {
+		Pattern            string   `xml:"pattern,attr"`
+		NationalPrefixRule string   `xml:"nationalPrefixFormattingRule,attr"`
+		LeadingDigits      []string `xml:"leadingDigits"`
+		Format             string   `xml:"format"`
+		IntlFormat         string   `xml:"intlFormat"`
+	}
+	var raw struct {
+		Territories struct {
+			List []struct {
+				ID                          string `xml:"id,attr"`
+				NationalPrefixForParsing    string `xml:"nationalPrefixForParsing,attr"`
+				NationalPrefixTransformRule string `xml:"nationalPrefixTransformRule,attr"`
+				NationalPrefixRule          string `xml:"nationalPrefixFormattingRule,attr"`
+				AvailableFormats            struct {
+					Formats []rawNumFormat `xml:"numberFormat"`
+				} `xml:"availableFormats"`
+				FixedLine      phoneDesc `xml:"fixedLine"`
+				Mobile         phoneDesc `xml:"mobile"`
+				TollFree       phoneDesc `xml:"tollFree"`
+				PremiumRate    phoneDesc `xml:"premiumRate"`
+				SharedCost     phoneDesc `xml:"sharedCost"`
+				PersonalNumber phoneDesc `xml:"personalNumber"`
+				VoIP           phoneDesc `xml:"voip"`
+				Pager          phoneDesc `xml:"pager"`
+				UAN            phoneDesc `xml:"uan"`
+				Voicemail      phoneDesc `xml:"voicemail"`
+			} `xml:"territory"`
+		} `xml:"territories"`
+	}
+	if err := xml.Unmarshal(rawBytes, &raw); err != nil {
+		return nil, fmt.Errorf("libphonenumber_phone_metadata.xml: %w", err)
+	}
+
+	stripWS := func(s string) string {
+		var sb strings.Builder
+		for i := range len(s) {
+			c := s[i]
+			if c != ' ' && c != '\t' && c != '\n' && c != '\r' {
+				sb.WriteByte(c)
+			}
+		}
+		return sb.String()
+	}
+
+	all := phone.All()
+	ccCounts := make(map[choros.CallingCode]int)
+	for _, m := range all {
+		ccCounts[m.CallingCode]++
+	}
+
+	type extraData struct {
+		npRule   *exportedNationalPrefixRule
+		specific string
+		types    *exportedPhoneTypes
+		formats  []exportedPhoneFormat
+	}
+	extras := make(map[choros.Alpha2]extraData, len(all))
+	for _, t := range raw.Territories.List {
+		cc := choros.Alpha2(t.ID)
+		var ex extraData
+		if pat := stripWS(t.NationalPrefixForParsing); pat != "" {
+			ex.npRule = &exportedNationalPrefixRule{
+				Pattern:   pat,
+				Transform: strings.TrimSpace(t.NationalPrefixTransformRule),
+			}
+		}
+		descs := []phoneDesc{
+			t.FixedLine, t.Mobile, t.TollFree, t.PremiumRate,
+			t.SharedCost, t.PersonalNumber, t.VoIP, t.Pager, t.UAN, t.Voicemail,
+		}
+		var patterns []string
+		for _, d := range descs {
+			if p := stripWS(d.NationalNumberPattern); p != "" && !slices.Contains(patterns, p) {
+				patterns = append(patterns, p)
+			}
+		}
+		ex.specific = strings.Join(patterns, "|")
+
+		tp := exportedPhoneTypes{
+			FixedLine:      stripWS(t.FixedLine.NationalNumberPattern),
+			Mobile:         stripWS(t.Mobile.NationalNumberPattern),
+			TollFree:       stripWS(t.TollFree.NationalNumberPattern),
+			PremiumRate:    stripWS(t.PremiumRate.NationalNumberPattern),
+			SharedCost:     stripWS(t.SharedCost.NationalNumberPattern),
+			VoIP:           stripWS(t.VoIP.NationalNumberPattern),
+			PersonalNumber: stripWS(t.PersonalNumber.NationalNumberPattern),
+			Pager:          stripWS(t.Pager.NationalNumberPattern),
+			UAN:            stripWS(t.UAN.NationalNumberPattern),
+			Voicemail:      stripWS(t.Voicemail.NationalNumberPattern),
+		}
+		if tp != (exportedPhoneTypes{}) {
+			ex.types = &tp
+		}
+		for _, nf := range t.AvailableFormats.Formats {
+			ld := ""
+			if len(nf.LeadingDigits) > 0 {
+				ld = stripWS(nf.LeadingDigits[len(nf.LeadingDigits)-1])
+			}
+			npRule := strings.TrimSpace(nf.NationalPrefixRule)
+			if npRule == "" {
+				npRule = strings.TrimSpace(t.NationalPrefixRule)
+			}
+			ex.formats = append(ex.formats, exportedPhoneFormat{
+				Pattern:            stripWS(nf.Pattern),
+				Format:             strings.TrimSpace(nf.Format),
+				IntlFormat:         strings.TrimSpace(nf.IntlFormat),
+				LeadingDigits:      ld,
+				NationalPrefixRule: npRule,
+			})
+		}
+		extras[cc] = ex
+	}
+
+	out := make([]exportedPhone, len(all))
+	for i, m := range all {
+		ex := extras[m.Country]
+		specific := ""
+		if ccCounts[m.CallingCode] > 1 {
+			specific = ex.specific
+		}
+		out[i] = exportedPhone{
+			Metadata:           m,
+			NationalPrefixRule: ex.npRule,
+			SpecificPattern:    specific,
+			Types:              ex.types,
+			Formats:            ex.formats,
+		}
+	}
+	return out, nil
 }

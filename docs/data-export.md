@@ -23,6 +23,7 @@ Pin a release and its checksum. Published files are never replaced.
 | `historic.json` | ISO 3166-3 formerly used country codes with withdrawal dates and successor alpha-2 codes (`historic.All()`) |
 | `preferences.json` | CLDR regional defaults per country: preferred language, measurement, temperature, paper, currency/number formatting, clock, date order/format, calendar, numbering system, week start, and weekend days |
 | `travel.json` | Country driving side, electrical supplies, emergency numbers/patterns, plug usage citations, and A–O plug and socket specifications |
+| `phone.json` | `libphonenumber` country dialing metadata, national-prefix parsing/transform rules, number-type patterns, and domestic/international formatting rules |
 | `names.json` | Localized display names and locale fallback tables |
 | `conformance.json` | Calls and their expected results |
 | `LICENSE`, `NOTICE`, `LICENSES/`, `docs/data-licenses.md` | Terms and required attributions. Keep them with the data. |
@@ -137,6 +138,16 @@ then resolve ISO 639-2/3 aliases from `locales.json` (`language_aliases`). For
   language subtag (`en`, `pt`, `es`) before `-` or `_`. `is_emergency_number`
   accepts ASCII digits with `' '`, `'-'`, or `'\t'` separators, rejects empty or
   other characters, and performs a full-string match against `emergency_pattern`.
+- **`phone.json`:** lists `libphonenumber` dialing metadata sorted by `country`,
+  including `calling_code`, `main_country`, `international_prefix`,
+  `national_prefix`, `leading_digits`, `national_pattern`, `national_lengths`,
+  `example_number`, optional `national_prefix_rule` (`pattern`/`transform`),
+  `specific_pattern` (for shared calling codes), `types`, and `formats`
+  (`pattern`, `format`, `intl_format`, `leading_digits`, `np_rule`). Build
+  `by_calling_code` with `main_country: true` entries first, then remaining
+  entries in `country` order. Shared calling-code territories without their own
+  `formats` inherit from the calling code's first territory. Invalid parse calls
+  return `error: "invalid_number"`.
 
 ## Ranked search
 

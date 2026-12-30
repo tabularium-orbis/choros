@@ -47,6 +47,7 @@ class CrossBenchTests(unittest.TestCase):
             {"function": "historic.by_code", "args": ["SUHH"], "want": "SUHH"},
             {"function": "preferences.by_country", "args": ["BR"], "want": "BR"},
             {"function": "travel.by_country", "args": ["BR"], "want": "BR"},
+            {"function": "phone.by_country", "args": ["BR"], "want": "BR"},
         ]
         rows = crossbench.encode_base_conformance(sample)
         self.assertEqual(

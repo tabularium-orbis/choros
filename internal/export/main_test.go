@@ -23,6 +23,7 @@ import (
 	"github.com/tabularium-orbis/choros/historic"
 	"github.com/tabularium-orbis/choros/holidays"
 	"github.com/tabularium-orbis/choros/locale"
+	"github.com/tabularium-orbis/choros/phone"
 	"github.com/tabularium-orbis/choros/preferences"
 	"github.com/tabularium-orbis/choros/subdivision"
 	"github.com/tabularium-orbis/choros/timezone"
@@ -470,5 +471,34 @@ func TestTravelRoundTrip(t *testing.T) {
 		if sGot.Type != sWant.Type || !slices.Equal(sGot.Accepts, sWant.Accepts) || !slices.Equal(sGot.VariantDependent, sWant.VariantDependent) {
 			t.Errorf("socket %s = %+v, want %+v", pt, sGot, sWant)
 		}
+	}
+}
+
+func TestPhoneRoundTrip(t *testing.T) {
+	got := decode[[]exportedPhone](t, exported(t)["phone.json"])
+	want := phone.All()
+	if len(got) != len(want) {
+		t.Fatalf("%d phone entries exported, want %d", len(got), len(want))
+	}
+	for i, w := range want {
+		if !reflect.DeepEqual(got[i].Metadata, w) {
+			t.Errorf("phone[%s] metadata = %+v, want %+v", w.Country, got[i].Metadata, w)
+		}
+	}
+	byCC := make(map[choros.Alpha2]exportedPhone, len(got))
+	for _, entry := range got {
+		byCC[entry.Country] = entry
+	}
+	if byCC["AR"].NationalPrefixRule == nil || byCC["AR"].NationalPrefixRule.Transform != "9$1" {
+		t.Errorf("AR missing national_prefix_rule: %+v", byCC["AR"].NationalPrefixRule)
+	}
+	if byCC["BR"].Types == nil || byCC["BR"].Types.Mobile == "" || len(byCC["BR"].Formats) == 0 {
+		t.Errorf("BR missing types or formats: %+v", byCC["BR"])
+	}
+	if byCC["US"].SpecificPattern == "" {
+		t.Error("US missing specific_pattern for shared +1 calling code")
+	}
+	if byCC["BR"].SpecificPattern != "" {
+		t.Errorf("BR unexpectedly exported specific_pattern: %q", byCC["BR"].SpecificPattern)
 	}
 }

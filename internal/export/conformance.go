@@ -12,6 +12,7 @@ import (
 	"github.com/tabularium-orbis/choros/holidays"
 	"github.com/tabularium-orbis/choros/locale"
 	"github.com/tabularium-orbis/choros/names"
+	"github.com/tabularium-orbis/choros/phone"
 	"github.com/tabularium-orbis/choros/preferences"
 	"github.com/tabularium-orbis/choros/search"
 	"github.com/tabularium-orbis/choros/subdivision"
@@ -29,8 +30,9 @@ type testCase struct {
 }
 
 const (
-	noCoverage = "no_coverage"
-	invalidTag = "invalid_tag"
+	noCoverage    = "no_coverage"
+	invalidTag    = "invalid_tag"
+	invalidNumber = "invalid_number"
 )
 
 type suite []testCase
@@ -60,6 +62,7 @@ func conformance() []testCase {
 	s.historic()
 	s.preferences()
 	s.travel()
+	s.phone()
 	s.localizedNames()
 	s.search()
 	return s
@@ -821,5 +824,192 @@ func (s *suite) travel() {
 			uOut[i] = [2]string{string(u.Type), string(u.Status)}
 		}
 		s.add("travel.plug_usages", uOut, in)
+	}
+}
+
+func (s *suite) phone() {
+	for _, in := range codeInputs("BR", "US", "GB", "AR", "BY", "JP", "DE", "CA") {
+		m, ok := phone.ByCountry(choros.Alpha2(in))
+		s.lookup("phone.by_country", string(m.Country), ok, in)
+	}
+	for _, tc := range [][2]string{
+		{"BR", "11961234567"}, {"br", "011 96123-4567"}, {"BR", "1134567890"},
+		{"BR", "8001234567"}, {"BR", "01511961234567"}, {"BR", "123"},
+		{"US", "6502530000"}, {"US", "1-650-253-0000"}, {"US", "8005551234"},
+		{"CA", "5062345678"},
+		{"GB", "2079460958"}, {" gb ", "020 7946 0958"}, {"GB", "7400123456"},
+		{"JP", "312345678"}, {"JP", "9012345678"},
+		{"FR", "142685300"}, {"PT", "213456789"},
+		{"AR", "91123456789"}, {"AR", "011 15-2345-6789"}, {"AR", "1123456789"},
+		{"BY", "294911911"}, {"BY", "8 029 491-19-11"}, {"BY", "029 491 19 11"},
+		{"DE", "2123456789012"}, {"DE", "21234567890123"},
+		{"AG", "4641234"}, {"GG", "7781123456"}, {"SM", "812345"},
+		{"ZZ", "11961234567"}, {"", "11961234567"},
+	} {
+		cc := choros.Alpha2(tc[0])
+		s.add("phone.validate_national", phone.ValidateNational(cc, tc[1]), tc[0], tc[1])
+		s.add("phone.classify", string(phone.Classify(cc, tc[1])), tc[0], tc[1])
+		e164, ok := phone.FormatE164(cc, tc[1])
+		s.lookup("phone.format_e164", e164, ok, tc[0], tc[1])
+		nat, ok := phone.FormatNational(cc, tc[1])
+		s.lookup("phone.format_national", nat, ok, tc[0], tc[1])
+		intl, ok := phone.FormatInternational(cc, tc[1])
+		s.lookup("phone.format_international", intl, ok, tc[0], tc[1])
+	}
+
+	for _, tc := range [][3]string{
+		{"US", "BR", "11 96123-4567"},
+		{"DE", "US", "650-253-0000"},
+		{"AU", "GB", "020 7946 0958"},
+		{"GB", "GB", "20 7946 0958"},
+		{"GB", "GB", "020 7946 0958"},
+		{"US", "CA", "506-234-5678"},
+		{"GB", "JE", "7797 712345"},
+		{"AU", "CX", "412 345 678"},
+		{"SG", "US", "650-253-0000"},
+		{"TW", "JP", "3-1234-5678"},
+		{"US", "DE", "2123456789012"},
+		{"US", "DE", "21234567890123"},
+		{"US", "BR", "123"},
+		{"ZZ", "BR", "11961234567"},
+	} {
+		got, ok := phone.FormatDialing(choros.Alpha2(tc[0]), choros.Alpha2(tc[1]), tc[2])
+		s.lookup("phone.format_dialing", got, ok, tc[0], tc[1], tc[2])
+	}
+
+	e164Inputs := []string{
+		"+55 11 96123-4567", "+1 506 234 5678", "+1 (650) 253-0000", "+1 (809) 234-5678",
+		"+44 20 7946 0958", "+49 30 123456", "+81 3-1234-5678", "+7 701 234 5678",
+		"+7 495 123 4567", "+61412345678", "+54 9 11 2345-6789", "+375 29 491 19 11",
+		"", "5511961234567", "+55 123", "+1 650 253 000099", "+999 1234567", "+55 11 abcdefg",
+	}
+	for _, raw := range e164Inputs {
+		s.add("phone.validate_e164", phone.ValidateE164(raw), raw)
+		n, err := phone.ParseE164(raw)
+		if err != nil {
+			*s = append(*s, testCase{Function: "phone.parse_e164", Args: []any{raw}, Error: invalidNumber})
+		} else {
+			s.add("phone.parse_e164", map[string]any{
+				"country": string(n.Country),
+				"e164":    n.E164,
+				"type":    string(n.Type),
+			}, raw)
+		}
+		cands, err := phone.ParseE164Candidates(raw)
+		if err != nil {
+			*s = append(*s, testCase{Function: "phone.parse_e164_candidates", Args: []any{raw}, Error: invalidNumber})
+		} else {
+			out := make([]string, len(cands))
+			for i, c := range cands {
+				out[i] = string(c.Country)
+			}
+			s.add("phone.parse_e164_candidates", out, raw)
+		}
+	}
+
+	parseCases := [][2]string{
+		{"+55 11 96123-4567", "US"},
+		{"(11) 96123-4567", "BR"},
+		{"011 96123-4567", "BR"},
+		{"020 7946 0958", "GB"},
+		{"(650) 253-0000", "US"},
+		{"1-650-253-0000", "US"},
+		{"416-555-0100", "CA"},
+		{"416-555-0100", "US"},
+		{"809-234-5678", "US"},
+		{"412 345 678", "CX"},
+		{"011 55 11 96123-4567", "US"},
+		{"00 55 11 96123-4567", "DE"},
+		{"0011 44 20 7946 0958", "AU"},
+		{"0 55 11 96123-4567", "CV"},
+		{"011 15-2345-6789", "AR"},
+		{"8 029 491-19-11", "BY"},
+		{"029 491 19 11", "BY"},
+		{"1 268 464 1234", "AI"},
+		{"2684641234", "AI"},
+		{"1 200 000 0000", "AI"},
+		{"", "US"},
+		{"   ", "BR"},
+		{"123", "BR"},
+		{"21234567890123", "DE"},
+		{"000-000-0000", "US"},
+		{"1234567890", "ZZ"},
+		{"abc", "US"},
+		{"55 11 96123-4567", "BR"},
+		{"(650) 253-0000 ext. 123", "US"},
+	}
+	for _, tc := range parseCases {
+		n, err := phone.Parse(tc[0], choros.Alpha2(tc[1]))
+		if err != nil {
+			*s = append(*s, testCase{Function: "phone.parse", Args: []any{tc[0], tc[1]}, Error: invalidNumber})
+		} else {
+			s.add("phone.parse", map[string]any{
+				"country": string(n.Country),
+				"e164":    n.E164,
+				"type":    string(n.Type),
+			}, tc[0], tc[1])
+		}
+	}
+
+	extCases := [][2]string{
+		{"(650) 253-0000", "US"},
+		{"(650) 253-0000 ext. 123", "US"},
+		{"(650) 253-0000, EXT 123", "US"},
+		{"650-253-0000x007", "US"},
+		{"+1 650 253 0000 Extension 5", "US"},
+		{"+16502530000;ext=123", "US"},
+		{"011 55 11 96123-4567 x12", "US"},
+		{"6502530000 x" + strings.Repeat("1", 20), "US"},
+		{"tel:+1-650-253-0000", "US"},
+		{"TEL:+1(650)253.0000;EXT=1-2-3", "US"},
+		{"tel:+16502530000;foo=bar;isub=9", "US"},
+		{"", "US"},
+		{"x123", "US"},
+		{"650-253-0000 ext", "US"},
+		{"650-253-0000 x1 x2", "US"},
+		{"650-253-0000 x12a", "US"},
+		{"6502530000 x" + strings.Repeat("1", 21), "US"},
+		{"650-253-0000 exten\u017fion 5", "US"},
+		{"tel:", "US"},
+		{"tel:6502530000", "US"},
+		{"tel:+1 650 253 0000", "US"},
+		{"tel:+16502530000;ext=", "US"},
+		{"tel:+16502530000;ext=1 2", "US"},
+		{"tel:+16502530000;ext=a", "US"},
+		{"tel:+16502530000;", "US"},
+		{"tel:+16502530000;ext=1;ext=2", "US"},
+		{"tel:+16502530000;ext=1;isub=2", "US"},
+		{"tel:+16502530000;m-x=1", "US"},
+		{"tel:+16502530000;phone-context=+1", "US"},
+		{"tel:%2B16502530000", "US"},
+	}
+	for _, tc := range extCases {
+		n, ext, err := phone.ParseWithExtension(tc[0], choros.Alpha2(tc[1]))
+		if err != nil {
+			*s = append(*s, testCase{Function: "phone.parse_with_extension", Args: []any{tc[0], tc[1]}, Error: invalidNumber})
+		} else {
+			s.add("phone.parse_with_extension", map[string]any{
+				"country":   string(n.Country),
+				"e164":      n.E164,
+				"type":      string(n.Type),
+				"extension": ext,
+			}, tc[0], tc[1])
+		}
+	}
+
+	for _, tc := range [][2]string{
+		{"+16502530000", ""},
+		{"+16502530000", "007"},
+		{"+16502530000", "1-2"},
+		{"+16502530000", "a"},
+		{"+16502530000", "\u0661"},
+		{"+16502530000", strings.Repeat("1", 21)},
+		{"", ""},
+		{"+123", ""},
+		{"16502530000", ""},
+		{"+1234567890123456", ""},
+	} {
+		uri, ok := (phone.Number{E164: tc[0]}).RFC3966(tc[1])
+		s.lookup("phone.rfc3966", uri, ok, tc[0], tc[1])
 	}
 }
