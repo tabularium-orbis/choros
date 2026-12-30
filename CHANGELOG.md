@@ -5,6 +5,11 @@ This project uses CalVer tags (`v1.YYYYMMDD.N`).
 
 ## [Unreleased]
 
+## [v1.20261230.1] - 2026-12-30
+
+### Added
+- `address.json` (Google Address Data Service / `libaddressinput` formats and subdivision postal/name metadata under CC BY 4.0), `LICENSES/CC-BY-4.0.txt`, and 154 conformance cases across 10 functions (`address.*` and `search.subdivisions`; 4,823 total across 112 functions) in `choros-data-<tag>.tar.gz`. The Go API is unchanged.
+
 ## [v1.20261230.0] - 2026-12-30
 
 ### Added
