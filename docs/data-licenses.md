@@ -7,10 +7,12 @@ The root `LICENSE` applies to Choros-authored code. Bundled datasets and
 generated tables may carry the terms of their sources. The Apache-2.0 badge does not
 relicense upstream material.
 
-The experimental [Choros Rust crate](https://github.com/tabularium-orbis/choros-rs)
-generates its initial country and currency tables from the iso-codes snapshots
-below and carries the corresponding LGPL-2.1-or-later license text in its own
-repository.
+The standalone [Choros Rust crate](https://github.com/tabularium-orbis/choros-rs)
+and [Choros Python package](https://github.com/tabularium-orbis/choros-py)
+generate their catalog tables from the pinned [data export](data-export.md) and
+carry the corresponding upstream license texts (`Apache-2.0`, `CC-BY-4.0`,
+`LGPL-2.1-or-later`, and `Unicode-3.0`) and `NOTICE` attributions in their own
+repositories.
 
 The [data export](data-export.md) attached to each release contains data under
 the terms below. The archive includes this document and the license texts.
