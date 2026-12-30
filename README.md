@@ -61,7 +61,7 @@ Each release includes a snapshot. The [manifest](internal/gen/data/MANIFEST.json
 
 Choros-authored code is licensed under [Apache-2.0](LICENSE). Releases up to `v1.20261223.1` remain available under MIT. Bundled data has separate upstream terms and attribution requirements; see [data licenses and attribution](docs/data-licenses.md).
 
-Experimental, standalone ports are available for Rust ([choros-rs](https://github.com/tabularium-orbis/choros-rs)) and Python ([choros-py](https://github.com/tabularium-orbis/choros-py)). Releases after `v1.20261228.1` attach the country, currency, subdivision and holiday catalogs as JSON for use in other languages; see [data export](docs/data-export.md).
+Standalone, zero-dependency ports with full 15-package catalog parity are available for Rust ([choros-rs](https://github.com/tabularium-orbis/choros-rs)) and Python ([choros-py](https://github.com/tabularium-orbis/choros-py)); see [cross-language performance](docs/cross-language-performance.md). Releases attach the full catalog set and conformance suite as a deterministic JSON archive for use in other languages; see [data export](docs/data-export.md).
 
 - [Holiday coverage](#holiday-coverage) varies by year across 47 countries and 113 subdivisions. Use `Calendar.HasCoverage(year)` before interpreting a missing holiday.
 - For localized names, check `names.SupportedLocales()`. More specific tags can fall back to a parent locale.
