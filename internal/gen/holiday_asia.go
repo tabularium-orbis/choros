@@ -325,3 +325,141 @@ func indonesia(year int) []event {
 	}
 	return mergeSameDate(out)
 }
+
+// China's public holiday schedules for 2026 and 2027 come from the annual
+// General Office of the State Council notices (国办发明电〔2025〕7号 and
+// 国办发明电〔2026〕10号); weekend make-up workdays live in makeupWorkdays.
+func china(year int) []event {
+	type span struct {
+		start, end string
+		name       string
+	}
+	var source string
+	var spans []span
+	switch year {
+	case 2026:
+		source = "CN-2026"
+		spans = []span{
+			{"01-01", "01-03", "元旦"},
+			{"02-15", "02-23", "春节"},
+			{"04-04", "04-06", "清明节"},
+			{"05-01", "05-05", "劳动节"},
+			{"06-19", "06-21", "端午节"},
+			{"09-25", "09-27", "中秋节"},
+			{"10-01", "10-07", "国庆节"},
+		}
+	case 2027:
+		source = "CN-2027"
+		spans = []span{
+			{"01-01", "01-03", "元旦"},
+			{"02-05", "02-13", "春节"},
+			{"04-03", "04-05", "清明节"},
+			{"05-01", "05-05", "劳动节"},
+			{"06-09", "06-09", "端午节"},
+			{"09-15", "09-15", "中秋节"},
+			{"10-01", "10-07", "国庆节"},
+		}
+	default:
+		return nil
+	}
+	var out []event
+	for _, s := range spans {
+		cur, _ := time.Parse(time.DateOnly, fmt.Sprintf("%d-%s", year, s.start))
+		end, _ := time.Parse(time.DateOnly, fmt.Sprintf("%d-%s", year, s.end))
+		for !cur.After(end) {
+			out = append(out, event{
+				date:   cur.Format(time.DateOnly),
+				kind:   "National",
+				name:   s.name,
+				source: source,
+				status: "Confirmed",
+			})
+			cur = cur.AddDate(0, 0, 1)
+		}
+	}
+	return mergeSameDate(out)
+}
+
+// Iran's 2026 and 2027 public holidays come from the University of Tehran
+// Institute of Geophysics official calendar (1405 and 1406 SH). Fixed Solar
+// Hijri dates are Confirmed; 2027 lunar Islamic dates are Calculated because
+// they remain subject to official moon sighting.
+func iran(year int) []event {
+	const lunarNote = "Provisional date from the University of Tehran calendar; subject to official moon sighting."
+	add := func(mmdd, name, status, note string) event {
+		return event{
+			date:   fmt.Sprintf("%d-%s", year, mmdd),
+			kind:   "National",
+			name:   name,
+			note:   note,
+			source: "IR-UT",
+			status: status,
+		}
+	}
+	switch year {
+	case 2026:
+		return mergeSameDate([]event{
+			add("01-03", "ولادت امام علی", "Confirmed", ""),
+			add("01-17", "مبعث رسول اکرم", "Confirmed", ""),
+			add("02-04", "ولادت حضرت مهدی", "Confirmed", ""),
+			add("02-11", "سالروز پیروزی انقلاب اسلامی", "Confirmed", ""),
+			add("03-11", "شهادت حضرت علی", "Confirmed", ""),
+			add("03-20", "روز ملی شدن صنعت نفت ایران", "Confirmed", ""),
+			add("03-21", "جشن نوروز", "Confirmed", ""),
+			add("03-21", "عید سعید فطر", "Confirmed", ""),
+			add("03-22", "عید نوروز", "Confirmed", ""),
+			add("03-22", "تعطیلات عید سعید فطر", "Confirmed", ""),
+			add("03-23", "عید نوروز", "Confirmed", ""),
+			add("03-24", "عید نوروز", "Confirmed", ""),
+			add("04-01", "روز جمهوری اسلامی ایران", "Confirmed", ""),
+			add("04-02", "روز طبیعت", "Confirmed", ""),
+			add("04-14", "شهادت امام جعفر صادق", "Confirmed", ""),
+			add("05-27", "عید سعید قربان", "Confirmed", ""),
+			add("06-04", "رحلت حضرت امام خمینی", "Confirmed", ""),
+			add("06-04", "عید سعید غدیر خم", "Confirmed", ""),
+			add("06-05", "قیام ۱۵ خرداد", "Confirmed", ""),
+			add("06-24", "تاسوعای حسینی", "Confirmed", ""),
+			add("06-25", "عاشورای حسینی", "Confirmed", ""),
+			add("08-04", "اربعین حسینی", "Confirmed", ""),
+			add("08-12", "رحلت رسول اکرم و شهادت امام حسن مجتبی", "Confirmed", ""),
+			add("08-13", "شهادت امام رضا", "Confirmed", ""),
+			add("08-21", "شهادت امام حسن عسکری", "Confirmed", ""),
+			add("08-30", "میلاد رسول اکرم و امام جعفر صادق", "Confirmed", ""),
+			add("11-13", "شهادت حضرت فاطمه زهرا", "Confirmed", ""),
+			add("12-23", "ولادت امام علی", "Confirmed", ""),
+		})
+	case 2027:
+		return mergeSameDate([]event{
+			add("01-06", "مبعث رسول اکرم", "Calculated", lunarNote),
+			add("01-24", "ولادت حضرت مهدی", "Calculated", lunarNote),
+			add("02-11", "سالروز پیروزی انقلاب اسلامی", "Confirmed", ""),
+			add("03-04", "شهادت حضرت علی", "Calculated", lunarNote),
+			add("03-07", "عید سعید فطر", "Calculated", lunarNote),
+			add("03-08", "تعطیلات عید سعید فطر", "Calculated", lunarNote),
+			add("03-20", "روز ملی شدن صنعت نفت ایران", "Confirmed", ""),
+			add("03-21", "جشن نوروز", "Confirmed", ""),
+			add("03-22", "عید نوروز", "Confirmed", ""),
+			add("03-23", "عید نوروز", "Confirmed", ""),
+			add("03-24", "عید نوروز", "Confirmed", ""),
+			add("04-01", "روز جمهوری اسلامی ایران", "Confirmed", ""),
+			add("04-02", "روز طبیعت", "Confirmed", ""),
+			add("04-03", "شهادت امام جعفر صادق", "Calculated", lunarNote),
+			add("05-17", "عید سعید قربان", "Calculated", lunarNote),
+			add("05-25", "عید سعید غدیر خم", "Calculated", lunarNote),
+			add("06-04", "رحلت حضرت امام خمینی", "Confirmed", ""),
+			add("06-05", "قیام ۱۵ خرداد", "Confirmed", ""),
+			add("06-15", "تاسوعای حسینی", "Calculated", lunarNote),
+			add("06-16", "عاشورای حسینی", "Calculated", lunarNote),
+			add("07-25", "اربعین حسینی", "Calculated", lunarNote),
+			add("08-02", "رحلت رسول اکرم و شهادت امام حسن مجتبی", "Calculated", lunarNote),
+			add("08-03", "شهادت امام رضا", "Calculated", lunarNote),
+			add("08-11", "شهادت امام حسن عسکری", "Calculated", lunarNote),
+			add("08-20", "میلاد رسول اکرم و امام جعفر صادق", "Calculated", lunarNote),
+			add("11-03", "شهادت حضرت فاطمه زهرا", "Calculated", lunarNote),
+			add("12-12", "ولادت امام علی", "Calculated", lunarNote),
+			add("12-26", "مبعث رسول اکرم", "Calculated", lunarNote),
+		})
+	default:
+		return nil
+	}
+}
