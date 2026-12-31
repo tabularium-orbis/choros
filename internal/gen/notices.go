@@ -119,7 +119,7 @@ func (idx scheduleIndex) check(data []byte, out io.Writer) error {
 }
 
 // brazilReviewedYear is the last calendar in holidays_br.csv.
-const brazilReviewedYear = 2026
+const brazilReviewedYear = 2027
 
 const gazetteSearch = "https://pesquisa.in.gov.br/imprensa/core/consulta.action"
 
@@ -166,8 +166,8 @@ func checkHolidayNotices(client *http.Client, year int, out io.Writer) error {
 		checks = append(checks, check{pageRequest{url: ordinanceIndexURL(y)}, func(data []byte) error {
 			notices, err := holidayNotices(data)
 			for _, notice := range notices {
-				// Reviewed documents for the 2025 and 2026 calendars.
-				if strings.HasSuffix(notice, "-626372590") || strings.HasSuffix(notice, "-678388627") || strings.HasSuffix(notice, "-740421653") {
+				// Reviewed documents for the 2025, 2026, and 2027 calendars.
+				if strings.HasSuffix(notice, "-626372590") || strings.HasSuffix(notice, "-678388627") || strings.HasSuffix(notice, "-740421653") || strings.HasSuffix(notice, "-753080987") {
 					continue
 				}
 				fmt.Fprintln(out, "- Review Brazilian holiday ordinance", notice)

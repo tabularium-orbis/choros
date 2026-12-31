@@ -24,12 +24,7 @@ func TestCatalog(t *testing.T) {
 			}
 			var previous time.Time
 			for _, h := range list {
-				// Brazil's 2027 national holidays are calculated until the MGI ordinance is published.
-				status := holidays.Confirmed
-				if c == choros.BR && year == 2027 {
-					status = holidays.Calculated
-				}
-				if h.Country != c || h.Date.Year() != year || h.Status != status || !h.Date.After(previous) || !slices.ContainsFunc(holidays.Sources(c), func(s holidays.Source) bool { return s.URL == h.Source }) {
+				if h.Country != c || h.Date.Year() != year || h.Status != holidays.Confirmed || !h.Date.After(previous) || !slices.ContainsFunc(holidays.Sources(c), func(s holidays.Source) bool { return s.URL == h.Source }) {
 					t.Fatalf("invalid entry %+v", h)
 				}
 				if holidays.IsHoliday(c, h.Date) != (h.Type != holidays.Optional) {
@@ -579,28 +574,42 @@ func TestSingaporeHolidays(t *testing.T) {
 	}
 }
 
-func TestBrazil2027CalculatedNational(t *testing.T) {
-	want := map[string]string{
-		"2027-01-01": "Confraternização Universal",
-		"2027-03-26": "Paixão de Cristo",
-		"2027-04-21": "Tiradentes",
-		"2027-05-01": "Dia Mundial do Trabalho",
-		"2027-09-07": "Independência do Brasil",
-		"2027-10-12": "Nossa Senhora Aparecida",
-		"2027-11-02": "Finados",
-		"2027-11-15": "Proclamação da República",
-		"2027-11-20": "Dia Nacional de Zumbi e da Consciência Negra",
-		"2027-12-25": "Natal",
-	}
+func TestBrazil2027Confirmed(t *testing.T) {
 	list := holidays.ByCountry(choros.BR, 2027)
-	if len(list) != len(want) {
-		t.Fatalf("BR 2027: got %d entries, want %d: %+v", len(list), len(want), list)
+	if len(list) != 20 {
+		t.Fatalf("BR 2027: got %d entries, want 20: %+v", len(list), list)
 	}
+	national := 0
 	for _, h := range list {
-		name, ok := want[h.Date.Format(time.DateOnly)]
-		if !ok || h.Name != name || h.Type != holidays.National || h.Status != holidays.Calculated || h.Observed {
-			t.Fatalf("unexpected BR 2027 entry %+v", h)
+		if h.Status != holidays.Confirmed || !strings.Contains(h.Source, "portaria-mgi-n-10.334") {
+			t.Fatalf("unexpected BR 2027 status/source: %+v", h)
 		}
+		if h.Type == holidays.National {
+			national++
+		}
+		switch h.Date.Format("01-02") {
+		case "10-28":
+			t.Fatal("superseded date 2027-10-28 should be observed on 2027-11-01")
+		case "01-04":
+			if h.Type != holidays.Optional || !strings.Contains(h.Note, "Esplanada") {
+				t.Fatalf("unexpected Jan 4 entry: %+v", h)
+			}
+		case "01-05":
+			if h.Type != holidays.Optional || h.Note != "Brasília, DF" {
+				t.Fatalf("unexpected Jan 5 entry: %+v", h)
+			}
+		case "02-10":
+			if h.Type != holidays.Optional || !strings.Contains(h.Note, "14 horas") || h.EnglishName() != "Ash Wednesday" {
+				t.Fatalf("unexpected Ash Wednesday entry: %+v", h)
+			}
+		case "11-01":
+			if !h.Observed || h.Type != holidays.Optional || h.Name != "Dia do Servidor Público federal" {
+				t.Fatalf("unexpected observed Dia do Servidor Público entry: %+v", h)
+			}
+		}
+	}
+	if national != 10 {
+		t.Fatalf("BR 2027 national count = %d, want 10", national)
 	}
 	if !holidays.HasCoverage(choros.BR, 2027) || holidays.HasCoverage(choros.BR, 2028) || holidays.ByCountry(choros.BR, 2028) != nil {
 		t.Fatal("BR coverage should end at 2027")
@@ -618,6 +627,7 @@ func TestBrazil2027CalculatedNational(t *testing.T) {
 		{"BR-ES", "2027-04-05", true},
 		{"BR-RJ", "2027-02-09", true},
 		{"BR-RJ", "2027-05-27", true},
+		{"BR-RO", "2027-01-04", true},
 		{"BR-SP", "2027-02-09", false},
 		{"BR-SP", "2027-05-27", false},
 		{"BR-SC", "2027-08-15", true},

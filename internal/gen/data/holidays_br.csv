@@ -18,3 +18,23 @@ date,division,type,name,note,source,observed
 2026-12-24,,Optional,Véspera do Natal,após as 13 horas,MGI,false
 2026-12-25,,National,Natal,,MGI,false
 2026-12-31,,Optional,Véspera do Ano Novo,após as 13 horas,MGI,false
+2027-01-01,,National,Confraternização Universal,,MGI-2027,false
+2027-01-04,,Optional,Preparação para Posse Presidencial,"Esplanada dos Ministérios, Brasília, DF",MGI-2027,false
+2027-01-05,,Optional,Posse Presidencial,"Brasília, DF",MGI-2027,false
+2027-02-08,,Optional,Carnaval,,MGI-2027,false
+2027-02-09,,Optional,Carnaval,,MGI-2027,false
+2027-02-10,,Optional,Quarta-feira de Cinzas,até as 14 horas,MGI-2027,false
+2027-03-26,,National,Paixão de Cristo,,MGI-2027,false
+2027-04-21,,National,Tiradentes,,MGI-2027,false
+2027-05-01,,National,Dia Mundial do Trabalho,,MGI-2027,false
+2027-05-27,,Optional,Corpus Christi,,MGI-2027,false
+2027-05-28,,Optional,ponto facultativo,,MGI-2027,false
+2027-09-07,,National,Independência do Brasil,,MGI-2027,false
+2027-10-12,,National,Nossa Senhora Aparecida,,MGI-2027,false
+2027-11-01,,Optional,Dia do Servidor Público federal,,MGI-2027,true
+2027-11-02,,National,Finados,,MGI-2027,false
+2027-11-15,,National,Proclamação da República,,MGI-2027,false
+2027-11-20,,National,Dia Nacional de Zumbi e da Consciência Negra,,MGI-2027,false
+2027-12-24,,Optional,Véspera do Natal,após às 13 horas,MGI-2027,false
+2027-12-25,,National,Natal,,MGI-2027,false
+2027-12-31,,Optional,Véspera do Ano Novo,após às 13 horas,MGI-2027,false

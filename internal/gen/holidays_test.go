@@ -93,6 +93,34 @@ func TestBrazilAdapter(t *testing.T) {
 	}
 }
 
+func TestBrazil2027Adapter(t *testing.T) {
+	body := `<p>I - 1º de janeiro, Confraternização Universal (feriado nacional);</p>
+<p>II - 4 de janeiro, preparação para Posse Presidencial, nas unidades administrativas dos órgãos e das entidades da Administração Pública federal localizadas na Esplanada dos Ministérios, em Brasília, Distrito Federal (ponto facultativo);</p>
+<p>III - 5 de janeiro, posse Presidencial, nas unidades administrativas dos órgãos e das entidades da administração pública federal localizadas em Brasília, Distrito Federal (ponto facultativo);</p>
+` + strings.Repeat("<p>IV - 8 de fevereiro, Carnaval (ponto facultativo);</p>\n", 15) + `
+<p>XIV - 28 de outubro, Dia do Servidor Público federal (ponto facultativo), a ser comemorado no dia 01 de novembro;</p>
+<p>XX - 31 de dezembro, Véspera do Ano Novo (ponto facultativo após às 13 horas).</p>`
+	events, err := parseBrazil2027([]byte(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(events) != 20 {
+		t.Fatalf("got %d entries, want 20", len(events))
+	}
+	if events[1].name != "Preparação para Posse Presidencial" || events[1].note != "Esplanada dos Ministérios, Brasília, DF" {
+		t.Fatalf("unexpected Jan 4 entry: %+v", events[1])
+	}
+	if events[2].name != "Posse Presidencial" || events[2].note != "Brasília, DF" {
+		t.Fatalf("unexpected Jan 5 entry: %+v", events[2])
+	}
+	if events[18].date != "2027-11-01" || !events[18].observed || events[18].source != "MGI-2027" {
+		t.Fatalf("unexpected observed entry: %+v", events[18])
+	}
+	if events[19].note != "após às 13 horas" {
+		t.Fatalf("unexpected Dec 31 entry: %+v", events[19])
+	}
+}
+
 func TestHolidayNotices(t *testing.T) {
 	page := `<p><a href="https://www.in.gov.br/web/dou/-/portaria-mgi-n-123">Portaria</a></p>
  <p>Outro assunto</p><p>Feriados nacionais e ponto facultativo</p>
