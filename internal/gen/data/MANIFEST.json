@@ -255,6 +255,11 @@
       "sha256": "880b2e478cc3e44901dc3bdedb274dd67230181e436e52cfd3defdc2feba8545",
       "size": 16477
     },
+    "holidays_hk.csv": {
+      "url": "https://www.1823.gov.hk/common/ical/en.json",
+      "sha256": "36a9919c4b46092b6b093841b0dd74014d5a3481a91cebd49ec1cd23854aa74f",
+      "size": 3262
+    },
     "holidays_jp.csv": {
       "url": "https://www8.cao.go.jp/chosei/shukujitsu/syukujitsu.csv",
       "sha256": "b3125f3c3a946c48de512cce587f483e51f0f427abdd0044ae15f8ef9aa662bc",

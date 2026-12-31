@@ -618,3 +618,56 @@ func argentina(year int) []event {
 	}
 	return mergeSameDate(out)
 }
+
+// Uruguay separates the paid holidays of Ley 12.590, art. 18 from the other
+// national holidays of Decreto-Ley 14.977, which are ordinary working days
+// unless the employer closes. Ley 16.805, art. 2 (as amended by Ley 17.414) moves
+// only April 19, May 18 and October 12. The laws list dates, so the names are the
+// customary ones.
+func uruguay(year int) []event {
+	r := rules{year, easterSunday(year), "UY-12590"}
+	optional := func(e event, source string) event {
+		e.kind, e.source = "Optional", source
+		e.note = "Feriado laborable: no integra los feriados pagos del art. 18 de la Ley 12.590."
+		return e
+	}
+	movable := func(month time.Month, day int, name string) event {
+		d := time.Date(year, month, day, 0, 0, 0, 0, time.UTC)
+		shift := 0
+		switch d.Weekday() {
+		case time.Tuesday, time.Wednesday:
+			shift = int(time.Monday - d.Weekday())
+		case time.Thursday, time.Friday:
+			shift = int(time.Monday + 7 - d.Weekday())
+		}
+		e := optional(r.on(d.AddDate(0, 0, shift).Format(time.DateOnly), name), "UY-16805")
+		e.observed = shift != 0
+		return e
+	}
+	out := []event{
+		r.fixed("01-01", "Año Nuevo"),
+		optional(r.fixed("01-06", "Día de los Reyes Magos"), "UY-14977"),
+		optional(r.easterDay(-48, "Carnaval"), "UY-14977"),
+		optional(r.easterDay(-47, "Carnaval"), "UY-14977"),
+		movable(time.April, 19, "Desembarco de los Treinta y Tres Orientales"),
+		r.fixed("05-01", "Día de los Trabajadores"),
+		movable(time.May, 18, "Batalla de las Piedras"),
+		optional(r.fixed("06-19", "Natalicio de José Gervasio Artigas"), "UY-14977"),
+		r.fixed("07-18", "Jura de la Constitución"),
+		r.fixed("08-25", "Declaratoria de la Independencia"),
+		movable(time.October, 12, "Día de la Raza"),
+		optional(r.fixed("11-02", "Día de los Difuntos"), "UY-14977"),
+		r.fixed("12-25", "Navidad"),
+	}
+	// The sixth week after Carnival week ends on Easter Sunday.
+	for offset := -6; offset <= 0; offset++ {
+		out = append(out, optional(r.easterDay(offset, "Semana de Turismo"), "UY-14977"))
+	}
+	// Presidents take office on March 1 every fifth year (2025, 2030).
+	if year%5 == 0 {
+		inauguration := r.fixed("03-01", "Transmisión del Mando Presidencial")
+		inauguration.source = "UY-120"
+		out = append(out, inauguration)
+	}
+	return mergeSameDate(out)
+}

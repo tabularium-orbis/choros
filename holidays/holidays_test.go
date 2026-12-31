@@ -12,7 +12,7 @@ import (
 )
 
 func TestCatalog(t *testing.T) {
-	for _, c := range []choros.Alpha2{choros.BR, choros.ES, choros.FR, choros.GB, choros.JP, choros.SG, choros.US} {
+	for _, c := range []choros.Alpha2{choros.BR, choros.ES, choros.FR, choros.GB, choros.HK, choros.JP, choros.SG, choros.US} {
 		years := holidays.Coverage(c)
 		if !slices.Contains(years, 2026) || !slices.IsSorted(years) {
 			t.Fatalf("%s: coverage %v", c, years)

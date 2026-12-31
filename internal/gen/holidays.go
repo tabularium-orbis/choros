@@ -31,6 +31,7 @@ var calendarSources = map[string]calendarSource{
 	"BOE-2027": {"ES", "https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21254", "2026-10-13"},
 	"GOV.UK":   {"GB", "https://www.gov.uk/bank-holidays.json", ""},
 	"DINUM":    {"FR", "https://calendrier.api.gouv.fr/jours-feries/metropole.json", ""},
+	"HK-1823":  {"HK", "https://www.1823.gov.hk/common/ical/en.json", ""},
 	"CAO-JP":   {"JP", "https://www8.cao.go.jp/chosei/shukujitsu/syukujitsu.csv", ""},
 	"MOM-2026": {"SG", "https://data.gov.sg/api/action/datastore_search?resource_id=d_149b61ad0a22f61c09dc80f2df5bbec8", ""},
 	"MOM-2027": {"SG", "https://data.gov.sg/api/action/datastore_search?resource_id=d_0ba69fc6d56717ff0bf8083c6af3bb84", ""},
@@ -75,6 +76,7 @@ var feedCalendars = []feedCalendarSpec{
 	}, expand: expandSpain},
 	{country: "FR", manifestSource: "DINUM", parse: func(data map[string][]byte) ([]event, error) { return parseFrance(data["DINUM"]) }},
 	{country: "GB", manifestSource: "GOV.UK", parse: func(data map[string][]byte) ([]event, error) { return parseBritain(data["GOV.UK"]) }, expand: expandBritain},
+	{country: "HK", manifestSource: "HK-1823", parse: func(data map[string][]byte) ([]event, error) { return parseHongKong(data["HK-1823"]) }},
 	{country: "JP", manifestSource: "CAO-JP", parse: func(data map[string][]byte) ([]event, error) { return parseJapan(data["CAO-JP"]) }},
 	{country: "SG", manifestSource: "MOM-2027", parse: func(data map[string][]byte) ([]event, error) {
 		var out []event
@@ -120,6 +122,56 @@ func parseSingapore(data []byte, year string) ([]event, error) {
 	}
 	if regular != 11 {
 		return nil, fmt.Errorf("expected 11 gazetted holidays for %s, got %d", year, regular)
+	}
+	return out, nil
+}
+
+// hongKongHolidays are the days named in the schedule to the General Holidays
+// Ordinance (Cap. 149). Only their substitutes carry other names.
+var hongKongHolidays = []string{
+	"The first day of January", "Lunar New Year’s Day", "The second day of Lunar New Year",
+	"The third day of Lunar New Year", "Ching Ming Festival", "Good Friday",
+	"The day following Good Friday", "Easter Monday", "Labour Day", "The Birthday of the Buddha",
+	"Tuen Ng Festival", "Hong Kong Special Administrative Region Establishment Day",
+	"The day following the Chinese Mid-Autumn Festival", "National Day", "Chung Yeung Festival",
+	"Christmas Day", "The first weekday after Christmas Day",
+}
+
+var hongKongSubstitute = regexp.MustCompile(`^The (?:second )?day following |^The fourth day of Lunar New Year$|^The second weekday after Christmas Day$`)
+
+// 1823 publishes a rolling window of gazetted years as an iCalendar in JSON.
+func parseHongKong(data []byte) ([]event, error) {
+	var feed struct {
+		Vcalendar []struct {
+			Vevent []struct {
+				Dtstart []any
+				Summary string
+			}
+		}
+	}
+	if err := json.Unmarshal(bytes.TrimPrefix(data, []byte("\ufeff")), &feed); err != nil {
+		return nil, err
+	}
+	if len(feed.Vcalendar) != 1 {
+		return nil, fmt.Errorf("expected one 1823 calendar, got %d", len(feed.Vcalendar))
+	}
+	var out []event
+	for _, row := range feed.Vcalendar[0].Vevent {
+		if len(row.Dtstart) == 0 {
+			return nil, fmt.Errorf("1823 holiday %q has no date", row.Summary)
+		}
+		start, _ := row.Dtstart[0].(string)
+		date, err := time.Parse("20060102", start)
+		if err != nil {
+			return nil, fmt.Errorf("1823 holiday %q: %w", row.Summary, err)
+		}
+		// The feed mixes straight and typographic apostrophes between years.
+		name := strings.ReplaceAll(strings.TrimSpace(row.Summary), "'", "’")
+		observed := !slices.Contains(hongKongHolidays, name)
+		if observed && !hongKongSubstitute.MatchString(name) {
+			return nil, fmt.Errorf("review unknown 1823 holiday %q on %s", name, start)
+		}
+		out = append(out, event{date: date.Format(time.DateOnly), kind: "National", name: name, source: "HK-1823", observed: observed})
 	}
 	return out, nil
 }
@@ -577,6 +629,10 @@ func minimumDates(country, year string) map[string]int {
 			return map[string]int{"": 14}
 		}
 		return map[string]int{"": 12}
+	case "HK":
+		// The General Holidays Ordinance schedules 17 days besides Sundays and
+		// replaces any that fall on a Sunday or on each other.
+		return map[string]int{"": 17}
 	case "JP":
 		return map[string]int{"": 16}
 	case "BR":
@@ -609,6 +665,7 @@ func decodeCalendar(country string, data []byte) ([]event, error) {
 		"ES": {"National", "Regional"},
 		"FR": {"National"},
 		"GB": {"Bank"},
+		"HK": {"National"},
 		"JP": {"National"},
 		"SG": {"National"},
 		"US": {"Government"},
