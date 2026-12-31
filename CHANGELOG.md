@@ -5,6 +5,12 @@ This project uses CalVer tags (`v1.YYYYMMDD.N`).
 
 ## [Unreleased]
 
+## [v1.20261231.0] - 2026-12-31
+
+### Changed
+- Confirmed Brazil's 2027 national holiday calendar from Portaria MGI nº 10.334, de 28 de dezembro de 2026 (DOU `2026-12-29`), replacing the 10-entry calculated fallback with all 20 confirmed Art. 1º entries (`10` `National` holidays + `10` `Optional` pontos facultativos, including `Dia do Servidor Público federal` observed on `2027-11-01` and the two Brasília-scoped Presidential Inauguration optional days on `2027-01-04` and `2027-01-05`).
+- Added extended 15-package cross-language benchmarks (`--suite extended`, `0.9.0` full-parity snapshot in `docs/cross-language-performance.md`) and updated `README.md` and `docs/data-licenses.md` for `1.0.0` Rust and Python parity.
+
 ## [v1.20261230.1] - 2026-12-30
 
 ### Added
