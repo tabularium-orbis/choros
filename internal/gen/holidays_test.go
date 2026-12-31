@@ -13,7 +13,7 @@ import (
 )
 
 func TestHolidaySnapshots(t *testing.T) {
-	for _, country := range []string{"BR", "ES", "FR", "GB", "JP", "SG", "US"} {
+	for _, country := range []string{"BR", "ES", "FR", "GB", "HK", "JP", "SG", "US"} {
 		data, err := os.ReadFile(filepath.Join("data", calendarFile(country)))
 		if err != nil {
 			t.Fatal(err)
@@ -377,6 +377,34 @@ func TestSingaporeAdapter(t *testing.T) {
 	} {
 		if _, err := parseSingapore([]byte(bad), "2027"); err == nil {
 			t.Errorf("accepted invalid MOM feed (%s)", name)
+		}
+	}
+}
+
+func TestHongKongAdapter(t *testing.T) {
+	feed := "\ufeff" + `{"vcalendar":[{"prodid":"-//1823 Call Centre","vevent":[
+		{"dtstart":["20270206",{"value":"DATE"}],"summary":"Lunar New Year's Day"},
+		{"dtstart":["20270209",{"value":"DATE"}],"summary":"The fourth day of Lunar New Year"},
+		{"dtstart":["20270327",{"value":"DATE"}],"summary":"The day following Good Friday"}
+	]}]}`
+	got, err := parseHongKong([]byte(feed))
+	want := []event{
+		{date: "2027-02-06", name: "Lunar New Year’s Day", kind: "National", source: "HK-1823"},
+		{date: "2027-02-09", name: "The fourth day of Lunar New Year", kind: "National", source: "HK-1823", observed: true},
+		{date: "2027-03-27", name: "The day following Good Friday", kind: "National", source: "HK-1823"},
+	}
+	if err != nil || !slices.Equal(got, want) {
+		t.Fatalf("parseHongKong: %v, %v", got, err)
+	}
+	for name, bad := range map[string]string{
+		"invalid JSON":    "{",
+		"no calendar":     `{"vcalendar":[]}`,
+		"no date":         strings.Replace(feed, `"20270206",{"value":"DATE"}`, "", 1),
+		"invalid date":    strings.Replace(feed, "20270206", "20270231", 1),
+		"unknown holiday": strings.Replace(feed, "The fourth day of Lunar New Year", "Typhoon Day", 1),
+	} {
+		if _, err := parseHongKong([]byte(bad)); err == nil {
+			t.Errorf("accepted invalid 1823 feed (%s)", name)
 		}
 	}
 }

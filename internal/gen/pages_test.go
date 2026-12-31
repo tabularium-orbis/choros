@@ -94,7 +94,7 @@ func TestPartialCalendarRefresh(t *testing.T) {
 		}
 	}
 	before := map[string]string{}
-	for _, country := range []string{"BR", "ES", "FR", "GB", "JP", "SG", "US"} {
+	for _, country := range []string{"BR", "ES", "FR", "GB", "HK", "JP", "SG", "US"} {
 		data, err := os.ReadFile(filepath.Join(dir, calendarFile(country)))
 		if err != nil {
 			t.Fatal(err)
@@ -116,7 +116,7 @@ func TestPartialCalendarRefresh(t *testing.T) {
 	if !errors.As(err, &partial) {
 		t.Fatalf("got %v, want a partial refresh error", err)
 	}
-	for _, want := range []string{"ES: BOE-2026", "i/o timeout", "BR: ", "FR: ", "JP: ", "SG: ", "US: "} {
+	for _, want := range []string{"ES: BOE-2026", "i/o timeout", "BR: ", "FR: ", "HK: ", "JP: ", "SG: ", "US: "} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("error does not mention %q: %v", want, err)
 		}
