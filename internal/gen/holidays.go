@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/csv"
 	"encoding/hex"
 	"encoding/json"
@@ -34,6 +35,13 @@ var calendarSources = map[string]calendarSource{
 	"MOM-2026": {"SG", "https://data.gov.sg/api/action/datastore_search?resource_id=d_149b61ad0a22f61c09dc80f2df5bbec8", ""},
 	"MOM-2027": {"SG", "https://data.gov.sg/api/action/datastore_search?resource_id=d_0ba69fc6d56717ff0bf8083c6af3bb84", ""},
 	"OPM":      {"US", "https://www.opm.gov/policy-data-oversight/pay-leave/federal-holidays/", ""},
+}
+
+// calendarPages overrides the page fetched for a source, which stays the cited
+// publication. The official gazette serves automated clients a verification page,
+// so the 2027 ordinance is read from the ministry's own announcement.
+var calendarPages = map[string]string{
+	"MGI-2027": "https://www.gov.br/gestao/pt-br/assuntos/noticias/2026/dezembro/confira-o-calendario-oficial-de-feriados-nacionais-e-pontos-facultativos-em-2027",
 }
 
 type event struct {
@@ -187,7 +195,7 @@ func parseBrazil(base, amendment []byte) ([]event, error) {
 
 func parseBrazil2027(data []byte) ([]event, error) {
 	months := strings.Fields("janeiro fevereiro março abril maio junho julho agosto setembro outubro novembro dezembro")
-	row := regexp.MustCompile(`[IVX]+ - ([0-9]+)º? de ([a-zç]+)(?:, ([^()\n]+))? \((feriado nacional|ponto facultativo)([^)]*)\)(?:, a ser comemorado no dia ([0-9]+)º? de ([a-zç]+))?`)
+	row := regexp.MustCompile(`(?m)^\s*(?:[IVX]+ - )?([0-9]+)º? de ([a-zç]+)(?:, ([^()\n]+))? \((feriado nacional|ponto facultativo)([^)]*)\)(?:, a ser comemorado no dia ([0-9]+)º? de ([a-zç]+))?`)
 	var out []event
 	for _, m := range row.FindAllStringSubmatch(plainText(data), -1) {
 		day, _ := strconv.Atoi(m[1])
@@ -658,7 +666,7 @@ func (e *partialRefreshError) Unwrap() error { return e.err }
 func fetchCalendars(dir string, client *http.Client) error {
 	pages := make(map[string]pageRequest, len(calendarSources))
 	for id, source := range calendarSources {
-		pages[id] = pageRequest{url: source.url}
+		pages[id] = pageRequest{url: cmp.Or(calendarPages[id], source.url)}
 	}
 	inputs := map[string][]byte{}
 	failed := map[string][]error{}

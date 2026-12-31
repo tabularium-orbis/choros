@@ -5,6 +5,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -103,6 +104,15 @@ func TestBrazil2027Adapter(t *testing.T) {
 	events, err := parseBrazil2027([]byte(body))
 	if err != nil {
 		t.Fatal(err)
+	}
+	// The ministry's announcement lists the same entries without numerals.
+	unnumbered := regexp.MustCompile(`<p>[IVX]+ - `).ReplaceAllString(body, "<p>\n        ")
+	plain, err := parseBrazil2027([]byte("<p>Em 2027, o ponto facultativo de 28 de outubro será transferido para o dia 1º de novembro (segunda-feira).</p>\n" + unnumbered))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(plain, events) {
+		t.Fatalf("unnumbered entries differ: %+v", plain)
 	}
 	if len(events) != 20 {
 		t.Fatalf("got %d entries, want 20", len(events))
