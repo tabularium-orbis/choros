@@ -62,6 +62,63 @@ var hungaryRestDays2026 = []struct{ date, note string }{
 	{"2026-08-21", "2026. augusztus 8., szombat munkanap; 2026. augusztus 21., péntek pihenőnap"},
 }
 
+// Russia statutory non-working holidays under Labor Code Art. 112, plus
+// transferred rest days decreed for 2026 (Decree No. 1466 of 2025-09-24) and
+// 2027 (Decree No. 1187 of 2026-09-17). Working Saturdays live in makeupWorkdays.
+func russia(year int) []event {
+	if year != 2026 && year != 2027 {
+		return nil
+	}
+	r := rules{year, time.Time{}, "RU-112"}
+	fixed := []struct {
+		mmdd, name string
+	}{
+		{"01-01", "Новогодние каникулы"},
+		{"01-02", "Новогодние каникулы"},
+		{"01-03", "Новогодние каникулы"},
+		{"01-04", "Новогодние каникулы"},
+		{"01-05", "Новогодние каникулы"},
+		{"01-06", "Новогодние каникулы"},
+		{"01-07", "Рождество Христово"},
+		{"01-08", "Новогодние каникулы"},
+		{"02-23", "День защитника Отечества"},
+		{"03-08", "Международный женский день"},
+		{"05-01", "Праздник Весны и Труда"},
+		{"05-09", "День Победы"},
+		{"06-12", "День России"},
+		{"11-04", "День народного единства"},
+	}
+	out := make([]event, 0, len(fixed)+6)
+	for _, f := range fixed {
+		e := r.fixed(f.mmdd, f.name)
+		e.status = "Confirmed"
+		out = append(out, e)
+	}
+	switch year {
+	case 2026:
+		// Automatic Art. 112 weekend transfers (Mar 8 Sun -> Mar 9 Mon, May 9 Sat -> May 11 Mon)
+		out = append(out,
+			event{date: "2026-03-09", kind: "National", name: "Международный женский день", source: "RU-112", observed: true, status: "Confirmed"},
+			event{date: "2026-05-11", kind: "National", name: "День Победы", source: "RU-112", observed: true, status: "Confirmed"},
+			// Decree No. 1466 transfers (Jan 3 Sat -> Jan 9 Fri, Jan 4 Sun -> Dec 31 Thu)
+			event{date: "2026-01-09", kind: "National", name: "Перенос выходного дня", note: "Постановление Правительства РФ № 1466: с субботы 3 января на пятницу 9 января", source: "RU-2026", observed: true, status: "Confirmed"},
+			event{date: "2026-12-31", kind: "National", name: "Перенос выходного дня", note: "Постановление Правительства РФ № 1466: с воскресенья 4 января на четверг 31 декабря", source: "RU-2026", observed: true, status: "Confirmed"},
+		)
+	case 2027:
+		// Automatic Art. 112 weekend transfers (May 1 Sat -> May 3 Mon, May 9 Sun -> May 10 Mon, Jun 12 Sat -> Jun 14 Mon)
+		out = append(out,
+			event{date: "2027-05-03", kind: "National", name: "Праздник Весны и Труда", source: "RU-112", observed: true, status: "Confirmed"},
+			event{date: "2027-05-10", kind: "National", name: "День Победы", source: "RU-112", observed: true, status: "Confirmed"},
+			event{date: "2027-06-14", kind: "National", name: "День России", source: "RU-112", observed: true, status: "Confirmed"},
+			// Decree No. 1187 transfers (Feb 20 Sat -> Feb 22 Mon, Jan 2 Sat -> Nov 5 Fri, Jan 3 Sun -> Dec 31 Fri)
+			event{date: "2027-02-22", kind: "National", name: "Перенос выходного дня", note: "Постановление Правительства РФ № 1187: с субботы 20 февраля на понедельник 22 февраля", source: "RU-2027", observed: true, status: "Confirmed"},
+			event{date: "2027-11-05", kind: "National", name: "Перенос выходного дня", note: "Постановление Правительства РФ № 1187: с субботы 2 января на пятницу 5 ноября", source: "RU-2027", observed: true, status: "Confirmed"},
+			event{date: "2027-12-31", kind: "National", name: "Перенос выходного дня", note: "Постановление Правительства РФ № 1187: с воскресенья 3 января на пятницу 31 декабря", source: "RU-2027", observed: true, status: "Confirmed"},
+		)
+	}
+	return mergeSameDate(out)
+}
+
 // Romania statutory public holidays under Labour Code (Law 53/2003) Art. 139.
 // When Orthodox Easter/Pentecost coincides with a fixed holiday (e.g. June 1 in 2026),
 // both names are preserved on the single civil-date entry via Note.

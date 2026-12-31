@@ -28,12 +28,12 @@ func swissCantonCodes() []string {
 
 var reviewedCountries = []reviewedCountrySpec{
 	{"AR", argentina}, {"AT", austria}, {"AU", australiaNational}, {"BE", belgium}, {"BG", bulgaria}, {"BO", bolivia}, {"CA", canadaFederal}, {"CH", switzerland},
-	{"CL", chile}, {"CO", colombia}, {"CY", cyprus}, {"CZ", czechia},
+	{"CL", chile}, {"CN", china}, {"CO", colombia}, {"CY", cyprus}, {"CZ", czechia},
 	{"DE", germanyNational}, {"DK", denmark}, {"EE", estonia}, {"FI", finland},
 	{"GR", greece}, {"HR", croatia}, {"HU", hungary}, {"IE", ireland},
-	{"ID", indonesia}, {"IN", india}, {"IT", italy}, {"KR", korea}, {"LT", lithuania}, {"LU", luxembourg}, {"LV", latvia},
+	{"ID", indonesia}, {"IN", india}, {"IR", iran}, {"IT", italy}, {"KR", korea}, {"LT", lithuania}, {"LU", luxembourg}, {"LV", latvia},
 	{"MT", malta}, {"MX", mexico}, {"NL", netherlands}, {"NO", norway},
-	{"NZ", newZealand}, {"PL", poland}, {"PT", portugal}, {"PY", paraguay}, {"RO", romania},
+	{"NZ", newZealand}, {"PL", poland}, {"PT", portugal}, {"PY", paraguay}, {"RO", romania}, {"RU", russia},
 	{"SE", sweden}, {"SI", slovenia}, {"SK", slovakia}, {"TR", turkey}, {"TW", taiwan}, {"UY", uruguay}, {"ZA", southAfrica},
 }
 
@@ -67,6 +67,12 @@ var reviewedSources = map[string]calendarSource{
 	"TW-ACT":   {"TW", "https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=D0020095", "2025-05-28"},
 	"TW-2026":  {"TW", "https://www.dgpa.gov.tw/information?pid=12685&uid=41", "2025-10-02"},
 	"TW-2027":  {"TW", "https://www.dgpa.gov.tw/information?pid=13114&uid=41", "2026-09-30"},
+	"CN-2026":  {"CN", "https://www.gov.cn/", "2025-11-04"},
+	"CN-2027":  {"CN", "https://www.gov.cn/", "2026-11-05"},
+	"IR-UT":    {"IR", "https://calendar.ut.ac.ir/", ""},
+	"RU-112":   {"RU", "https://www.consultant.ru/document/cons_doc_LAW_34683/", ""},
+	"RU-2026":  {"RU", "http://government.ru/", "2025-09-24"},
+	"RU-2027":  {"RU", "http://government.ru/", "2026-09-17"},
 	"ID-8-24":  {"ID", "https://peraturan.bpk.go.id/Details/276688/keppres-no-8-tahun-2024-hari-hari-libur", "2024-01-29"},
 	"ID-2026":  {"ID", "https://kemenkopmk.go.id/sites/default/files/pengumuman/2025-09/SKB%20Libur%20Nasional%20dan%20Cuti%20Bersama%20Tahun%202026.pdf", "2025-09-19"},
 	"ID-2027":  {"ID", "https://www2.kemenkopmk.go.id/sites/default/files/pengumuman/2026-09/SKB%20Libur%20Nasional%20dan%20Cuti%20Bersama%20Tahun%202027.pdf", "2026-09-15"},
