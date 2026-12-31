@@ -27,13 +27,13 @@ func swissCantonCodes() []string {
 }
 
 var reviewedCountries = []reviewedCountrySpec{
-	{"AR", argentina}, {"AT", austria}, {"AU", australiaNational}, {"BE", belgium}, {"BG", bulgaria}, {"CA", canadaFederal}, {"CH", switzerland},
+	{"AR", argentina}, {"AT", austria}, {"AU", australiaNational}, {"BE", belgium}, {"BG", bulgaria}, {"BO", bolivia}, {"CA", canadaFederal}, {"CH", switzerland},
 	{"CL", chile}, {"CO", colombia}, {"CY", cyprus}, {"CZ", czechia},
 	{"DE", germanyNational}, {"DK", denmark}, {"EE", estonia}, {"FI", finland},
 	{"GR", greece}, {"HR", croatia}, {"HU", hungary}, {"IE", ireland},
 	{"ID", indonesia}, {"IN", india}, {"IT", italy}, {"KR", korea}, {"LT", lithuania}, {"LU", luxembourg}, {"LV", latvia},
 	{"MT", malta}, {"MX", mexico}, {"NL", netherlands}, {"NO", norway},
-	{"NZ", newZealand}, {"PL", poland}, {"PT", portugal}, {"RO", romania},
+	{"NZ", newZealand}, {"PL", poland}, {"PT", portugal}, {"PY", paraguay}, {"RO", romania},
 	{"SE", sweden}, {"SI", slovenia}, {"SK", slovakia}, {"TR", turkey}, {"TW", taiwan}, {"UY", uruguay}, {"ZA", southAfrica},
 }
 
@@ -54,6 +54,16 @@ var reviewedSources = map[string]calendarSource{
 	"UY-14977": {"UY", "https://www.impo.com.uy/bases/decretos-ley/14977-1979", "1980-01-15"},
 	"UY-16805": {"UY", "https://www.impo.com.uy/bases/leyes/16805-1996", "1996-12-31"},
 	"UY-120":   {"UY", "https://www.impo.com.uy/bases/decretos/120-1985", ""},
+	"PY-7544":  {"PY", "https://www.bacn.gov.py/leyes-paraguayas/12908/", "2025-09-03"},
+	"PY-5508":  {"PY", "https://decretos.presidencia.gov.py/api/norma/download/699c672be1fa06195895c66d", ""},
+	"PY-6215":  {"PY", "https://grupovierci.brightspotcdn.com/39/cd/808fd5cf4b2a91e60a5b066dcbd0/decreto-6215-traslado-feriado-20-al-22-de-junio.pdf", "2026-06-09"},
+	"PY-6280":  {"PY", "https://baselegal.com.py/docs/8acbf0d0-7428-11f1-84ad-0200170c11d6", "2026-06-29"},
+	"PY-6601":  {"PY", "https://www.lanacion.com.py/politica/2026/08/24/batalla-de-boqueron-ultimo-feriado-movil-se-traslada-al-28-de-setiembre/", "2026-08-20"},
+	"PY-7285":  {"PY", "https://www.dnit.gov.py/documents/d/portal-institucional/comunicados-feriados-7-y-8-12", ""},
+	"BO-2750":  {"BO", "https://www.lexivox.org/norms/BO-DS-N2750.html", ""},
+	"BO-5483":  {"BO", "https://www.lexivox.org/norms/BO-DS-N5483.xhtml", "2025-10-29"},
+	"BO-5510":  {"BO", "https://www.pixilegal.com/normativa/decreto-5510-2025-12-29", "2025-12-29"},
+	"BO-5521":  {"BO", "https://intranet.mineria.gob.bo/wp-content/uploads/2026/01/DS-5521.pdf", "2026-01-13"},
 	"TW-ACT":   {"TW", "https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=D0020095", "2025-05-28"},
 	"TW-2026":  {"TW", "https://www.dgpa.gov.tw/information?pid=12685&uid=41", "2025-10-02"},
 	"TW-2027":  {"TW", "https://www.dgpa.gov.tw/information?pid=13114&uid=41", "2026-09-30"},

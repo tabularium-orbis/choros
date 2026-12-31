@@ -671,3 +671,85 @@ func uruguay(year int) []event {
 	}
 	return mergeSameDate(out)
 }
+
+// decreed is a holiday fixed for one year by its own published decree.
+func (r rules) decreed(date, name, source string, observed bool) event {
+	e := r.on(date, name)
+	e.source, e.status, e.observed = source, "Confirmed", observed
+	return e
+}
+
+// paraguay follows Ley 7544/2025. Its art. 3 lets a yearly decree move March 1,
+// June 12, June 20 and September 29 to a Monday, and art. 4 allows up to three extra
+// holidays a year. Years without a published decree keep the statutory dates.
+func paraguay(year int) []event {
+	r := rules{year, easterSunday(year), "PY-7544"}
+	heroes := r.fixed("03-01", "Día de los Héroes de la Patria")
+	constitution := r.fixed("06-20", "Día de la Jura de la Constitución Nacional")
+	boqueron := r.fixed("09-29", "Día de la Batalla de Boquerón")
+	var extra []event
+	if year == 2026 {
+		heroes = r.decreed("2026-03-02", heroes.name, "PY-5508", true)
+		constitution = r.decreed("2026-06-22", constitution.name, "PY-6215", true)
+		boqueron = r.decreed("2026-09-28", boqueron.name, "PY-6601", true)
+		extra = []event{
+			r.decreed("2026-06-30", "Feriado nacional extraordinario", "PY-6280", false),
+			r.decreed("2026-12-07", "Víspera del Día de la Virgen de Caacupé", "PY-7285", false),
+		}
+	}
+	return mergeSameDate(append([]event{
+		r.fixed("01-01", "Año Nuevo"),
+		heroes,
+		r.easterDay(-3, "Jueves Santo"),
+		r.easterDay(-2, "Viernes Santo"),
+		r.fixed("05-01", "Día de los Trabajadores"),
+		r.fixed("05-14", "Día de la Independencia Nacional"),
+		r.fixed("05-15", "Día de la Independencia Nacional"),
+		r.fixed("06-12", "Día de la Paz del Chaco"),
+		constitution,
+		r.fixed("08-15", "Día de la Fundación de Asunción"),
+		boqueron,
+		r.fixed("12-08", "Día de la Virgen de Caacupé"),
+		r.fixed("12-25", "Día de la Navidad"),
+	}, extra...))
+}
+
+// bolivia follows Decreto Supremo 2750. Under its art. 3, as amended by DS 5483, the
+// Monday after a Sunday holiday is also a holiday, except for Carnival, Good Friday and
+// Corpus Christi. Departmental anniversaries are not national holidays.
+func bolivia(year int) []event {
+	r := rules{year, easterSunday(year), "BO-2750"}
+	plurinational := r.fixed("01-22", "Día de la Creación del Estado Plurinacional de Bolivia")
+	andean := r.fixed("06-21", "Año Nuevo Andino Amazónico Chaqueño")
+	var extra []event
+	if year == 2026 {
+		plurinational = r.decreed("2026-01-23", plurinational.name, "BO-5521", true)
+		andean = r.decreed("2026-06-22", andean.name, "BO-5521", true)
+		extra = []event{
+			r.decreed("2026-01-02", "Feriado nacional extraordinario", "BO-5510", false),
+			r.decreed("2026-06-05", "Feriado nacional extraordinario", "BO-5521", false),
+			r.decreed("2026-08-07", "Feriado nacional extraordinario", "BO-5521", false),
+		}
+	}
+	out := append([]event{
+		r.fixed("01-01", "Año Nuevo"),
+		plurinational,
+		r.easterDay(-48, "Carnaval"),
+		r.easterDay(-47, "Carnaval"),
+		r.easterDay(-2, "Viernes Santo"),
+		r.fixed("05-01", "Día del Trabajo"),
+		r.easterDay(60, "Corpus Christi"),
+		andean,
+		r.fixed("08-06", "Día de la Independencia de Bolivia"),
+		r.fixed("11-02", "Día de Todos los Difuntos"),
+		r.fixed("12-25", "Navidad"),
+	}, extra...)
+	for _, e := range out {
+		if d, _ := time.Parse(time.DateOnly, e.date); d.Weekday() == time.Sunday {
+			e.date = d.AddDate(0, 0, 1).Format(time.DateOnly)
+			e.source, e.observed = "BO-5483", true
+			out = append(out, e)
+		}
+	}
+	return mergeSameDate(out)
+}

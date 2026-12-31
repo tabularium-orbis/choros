@@ -1,7 +1,7 @@
 // Package holidays provides offline snapshots of official and statutory holiday
-// calendars across 49 countries (AR, AT, AU, BE, BG, BR, CA, CH, CL, CO, CY, CZ, DE, DK,
+// calendars across 51 countries (AR, AT, AU, BE, BG, BO, BR, CA, CH, CL, CO, CY, CZ, DE, DK,
 // EE, ES, FI, FR, GB, GR, HK, HR, HU, ID, IE, IN, IT, JP, KR, LT, LU, LV, MT, MX, NL, NO,
-// NZ, PL, PT, RO, SE, SG, SI, SK, TR, TW, US, UY, ZA) and 113 subdivisions (AU states/territories,
+// NZ, PL, PT, PY, RO, SE, SG, SI, SK, TR, TW, US, UY, ZA) and 113 subdivisions (AU states/territories,
 // BR states, CA provinces/territories, CH cantons, DE Länder, ES autonomous
 // communities/cities, and GB divisions). Coverage is specific to each country's
 // publishing authority or labour statute.
