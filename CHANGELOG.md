@@ -5,6 +5,8 @@ This project uses CalVer tags (`v1.YYYYMMDD.N`).
 
 ## [Unreleased]
 
+## [v1.20261231.1] - 2026-12-31
+
 ### Added
 - Hong Kong (`HK`) general holidays for 2025–2027 from the government's 1823 calendar feed, refreshed with the other published calendars.
 - Uruguay (`UY`) national holidays for 2026–2030. Paid holidays close business days; other national holidays, including Carnival and Tourism Week, are `Optional`. The catalog now covers 49 countries.
