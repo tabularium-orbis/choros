@@ -5,6 +5,8 @@ This project uses CalVer tags (`v1.YYYYMMDD.N`).
 
 ## [Unreleased]
 
+## [v1.20261231.2] - 2026-12-31
+
 ### Added
 - Paraguay (`PY`) and Bolivia (`BO`) national holidays for 2026–2030, calculated from statute, with the 2026 transfers and extra holidays set by decree. The catalog now covers 51 countries.
 
