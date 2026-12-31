@@ -155,8 +155,8 @@ func TestGazetteEditions(t *testing.T) {
 // The search must cover the December before a calendar and the year itself.
 func TestGazetteSearchYears(t *testing.T) {
 	for year, want := range map[int][]string{
-		2026: {"2027 in 2026"},
-		2027: {"2027 in 2026", "2027 in 2027", "2028 in 2027"},
+		2027: {"2028 in 2027"},
+		2028: {"2028 in 2027", "2028 in 2028", "2029 in 2028"},
 	} {
 		queries := make(chan string, 8)
 		client := &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {

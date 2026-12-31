@@ -79,10 +79,12 @@ func TestHolidayNoticePartialFailure(t *testing.T) {
 	client := &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
 		switch r.URL.Host {
 		case "www.gov.br":
-			if strings.Contains(r.URL.Path, "/2025/") {
+			if strings.Contains(r.URL.Path, "/2026/") {
 				return response(503, "", r), nil
 			}
 			return response(200, `<p><a href="https://www.in.gov.br/web/dou/-/portaria-mgi-n-678388627">Reviewed</a></p>
+				<p>Feriados nacionais e ponto facultativo</p>
+				<p><a href="https://www.in.gov.br/web/dou/-/portaria-mgi-n-10.334-de-28-de-dezembro-de-2026-753080987">Reviewed 2027</a></p>
 				<p>Feriados nacionais e ponto facultativo</p>
 				<p><a href="https://www.in.gov.br/web/dou/-/portaria-mgi-n-123">New</a></p>
 				<p>Feriados nacionais e ponto facultativo</p>`, r), nil
@@ -99,19 +101,19 @@ func TestHolidayNoticePartialFailure(t *testing.T) {
 		case "www.dgpa.gov.tw":
 			return response(200, "中華民國一百八十八年政府行政機關辦公日曆表", r), nil
 		case "pesquisa.in.gov.br":
-			return response(200, "Edição nr 248 de 30/12/2026 - Pág. 59", r), nil
+			return response(200, "Edição nr 248 de 30/12/2027 - Pág. 59", r), nil
 		default:
 			t.Fatalf("unexpected URL %s", r.URL)
 			return nil, nil
 		}
 	})}
 	var out strings.Builder
-	err := checkHolidayNotices(client, 2026, &out)
+	err := checkHolidayNotices(client, 2027, &out)
 	if err == nil || !strings.Contains(err.Error(), "503") || !strings.Contains(err.Error(), "www.boe.es") {
 		t.Fatalf("expected both index errors, got %v", err)
 	}
 	got := out.String()
-	if strings.Contains(got, "678388627") || !strings.Contains(got, "portaria-mgi-n-123") || !strings.Contains(got, "for 2027 in the official gazette: Edição nr 248") || strings.Count(got, "2099") != 5 {
+	if strings.Contains(got, "678388627") || strings.Contains(got, "753080987") || !strings.Contains(got, "portaria-mgi-n-123") || !strings.Contains(got, "for 2028 in the official gazette: Edição nr 248") || strings.Count(got, "2099") != 5 {
 		t.Fatalf("unexpected notices %q", got)
 	}
 }

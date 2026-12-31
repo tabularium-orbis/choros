@@ -236,9 +236,9 @@
       "size": 90051
     },
     "holidays_br.csv": {
-      "url": "https://www.gov.br/gestao/pt-br/assuntos/noticias/2025/dezembro/confira-o-calendario-oficial-de-feriados-nacionais-e-pontos-facultativos-em-2026/",
-      "sha256": "90f8e06658564c133fb39b2ddf9e904d4a9d27ce82ecb878ff54e1207820a7ee",
-      "size": 1089
+      "url": "https://www.in.gov.br/web/dou/-/portaria-mgi-n-10.334-de-28-de-dezembro-de-2026-753080987",
+      "sha256": "a08b24462a3c08ea5cd2e0d695fa0d908b97c06a6bcc8c230779a1619bc848c1",
+      "size": 2359
     },
     "holidays_es.csv": {
       "url": "https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21254",

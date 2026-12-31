@@ -31,7 +31,7 @@ func TestBetween(t *testing.T) {
 		{"equal dates", br, day(2026, 12, 25), day(2026, 12, 25), nil, false},
 		{"clock times are ignored", br, day(2026, 12, 25).Add(23 * time.Hour), day(2026, 12, 26).Add(time.Hour), []string{"2026-12-25"}, false},
 		{"local dates", br, time.Date(2026, 12, 25, 20, 0, 0, 0, west), time.Date(2026, 12, 26, 20, 0, 0, 0, west), []string{"2026-12-25"}, false},
-		{"ends on January 1 without coverage", br, day(last, 12, 31), day(last+1, 1, 1), nil, false},
+		{"ends on January 1 without coverage", br, day(last, 12, 31), day(last+1, 1, 1), []string{day(last, 12, 31).Format(time.DateOnly)}, false},
 		{"runs into a missing year", br, day(last, 12, 1), day(last+1, 1, 2), nil, true},
 		{"starts in a missing year", br, day(first-1, 12, 31), day(first, 2, 1), nil, true},
 		{"equal dates without coverage", br, day(last+1, 1, 1), day(last+1, 1, 1), nil, true},

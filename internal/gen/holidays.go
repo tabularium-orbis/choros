@@ -25,6 +25,7 @@ type calendarSource struct{ country, url, published string }
 var calendarSources = map[string]calendarSource{
 	"MGI":      {"BR", "https://www.gov.br/gestao/pt-br/assuntos/noticias/2025/dezembro/confira-o-calendario-oficial-de-feriados-nacionais-e-pontos-facultativos-em-2026/", "2025-12-30"},
 	"MGI-Oct":  {"BR", "https://www.gov.br/gestao/pt-br/assuntos/noticias/2026/outubro/ponto-facultativo-do-dia-do-servidor-publico-sera-transferido-para-30-de-outubro", "2026-10-26"},
+	"MGI-2027": {"BR", "https://www.in.gov.br/web/dou/-/portaria-mgi-n-10.334-de-28-de-dezembro-de-2026-753080987", "2026-12-29"},
 	"BOE-2026": {"ES", "https://www.boe.es/diario_boe/xml.php?id=BOE-A-2025-21667", "2025-10-28"},
 	"BOE-2027": {"ES", "https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21254", "2026-10-13"},
 	"GOV.UK":   {"GB", "https://www.gov.uk/bank-holidays.json", ""},
@@ -48,7 +49,14 @@ type feedCalendarSpec struct {
 }
 
 var feedCalendars = []feedCalendarSpec{
-	{country: "BR", manifestSource: "MGI", parse: func(data map[string][]byte) ([]event, error) { return parseBrazil(data["MGI"], data["MGI-Oct"]) }},
+	{country: "BR", manifestSource: "MGI-2027", parse: func(data map[string][]byte) ([]event, error) {
+		a, err := parseBrazil(data["MGI"], data["MGI-Oct"])
+		if err != nil {
+			return nil, err
+		}
+		b, err := parseBrazil2027(data["MGI-2027"])
+		return append(a, b...), err
+	}},
 	{country: "ES", manifestSource: "BOE-2027", parse: func(data map[string][]byte) ([]event, error) {
 		a, err := parseSpainBOE(data["BOE-2026"], 2026, "BOE-2026")
 		if err != nil {
@@ -173,6 +181,54 @@ func parseBrazil(base, amendment []byte) ([]event, error) {
 	}
 	if len(out) != 19 {
 		return nil, fmt.Errorf("review MGI 2026 layout: found %d entries", len(out))
+	}
+	return out, nil
+}
+
+func parseBrazil2027(data []byte) ([]event, error) {
+	months := strings.Fields("janeiro fevereiro março abril maio junho julho agosto setembro outubro novembro dezembro")
+	row := regexp.MustCompile(`[IVX]+ - ([0-9]+)º? de ([a-zç]+)(?:, ([^()\n]+))? \((feriado nacional|ponto facultativo)([^)]*)\)(?:, a ser comemorado no dia ([0-9]+)º? de ([a-zç]+))?`)
+	var out []event
+	for _, m := range row.FindAllStringSubmatch(plainText(data), -1) {
+		day, _ := strconv.Atoi(m[1])
+		month := slices.Index(months, m[2]) + 1
+		if month <= 0 {
+			return nil, fmt.Errorf("MGI 2027: unknown month %q", m[2])
+		}
+		e := event{
+			date:   fmt.Sprintf("2027-%02d-%02d", month, day),
+			name:   strings.TrimSpace(m[3]),
+			source: "MGI-2027",
+			kind:   "National",
+			note:   strings.TrimSpace(m[5]),
+		}
+		if m[4] == "ponto facultativo" {
+			e.kind = "Optional"
+		}
+		if e.name == "" {
+			e.name = m[4]
+		}
+		switch {
+		case strings.HasPrefix(e.name, "preparação para Posse Presidencial,"):
+			e.name = "Preparação para Posse Presidencial"
+			e.note = "Esplanada dos Ministérios, Brasília, DF"
+		case strings.HasPrefix(e.name, "posse Presidencial,"):
+			e.name = "Posse Presidencial"
+			e.note = "Brasília, DF"
+		}
+		if m[6] != "" {
+			obsDay, _ := strconv.Atoi(m[6])
+			obsMonth := slices.Index(months, m[7]) + 1
+			if obsMonth <= 0 {
+				return nil, fmt.Errorf("MGI 2027: unknown observed month %q", m[7])
+			}
+			e.date = fmt.Sprintf("2027-%02d-%02d", obsMonth, obsDay)
+			e.observed = true
+		}
+		out = append(out, e)
+	}
+	if len(out) != 20 {
+		return nil, fmt.Errorf("review MGI 2027 layout: found %d entries", len(out))
 	}
 	return out, nil
 }
