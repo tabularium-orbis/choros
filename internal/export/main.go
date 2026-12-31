@@ -25,8 +25,9 @@ import (
 )
 
 // schemaVersion changes when an existing consumer could misread the export.
-// Adding a field or a file keeps the version.
-const schemaVersion = 1
+// Adding a field or a file keeps the version, unless ignoring it gives wrong
+// answers. Version 2 added makeup_workdays to holidays.json.
+const schemaVersion = 2
 
 var versionPattern = regexp.MustCompile(`^v1\.\d{8}\.\d+$`)
 

@@ -400,6 +400,7 @@ var englishNames = table.Table[string, string]{
 	{Key: "Pfingstmontag", Value: "Whit Monday"},
 	{Key: "Pfingstsonntag", Value: "Whit Sunday"},
 	{Key: "Pierwszy dzień Bożego Narodzenia", Value: "Christmas Day"},
+	{Key: "Pihenőnap", Value: "Rest Day"},
 	{Key: "Pingstdagen", Value: "Whit Sunday"},
 	{Key: "Pinkstermaandag", Value: "Whit Monday"},
 	{Key: "Pinsedag", Value: "Whit Sunday"},

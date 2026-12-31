@@ -28,13 +28,13 @@ func (c Calendar) checkYear(year int) error {
 }
 
 // IsBusinessDay checks the local date against the parent country's CLDR
-// weekend rules and c's non-optional holidays. It returns ErrNoCoverage
-// wrapped with the missing calendar code and year.
+// weekend rules, c's make-up workdays and c's non-optional holidays. It
+// returns ErrNoCoverage wrapped with the missing calendar code and year.
 func (c Calendar) IsBusinessDay(t time.Time) (bool, error) {
 	if err := c.checkYear(t.Year()); err != nil {
 		return false, err
 	}
-	return preferences.IsBusinessDay(c.country, t) && !c.IsHoliday(t), nil
+	return (preferences.IsBusinessDay(c.country, t) || c.IsMakeupWorkday(t)) && !c.IsHoliday(t), nil
 }
 
 // NextBusinessDay returns the first working day strictly after t in c.
@@ -55,7 +55,7 @@ func (c Calendar) AddBusinessDays(t time.Time, n int) (time.Time, error) {
 		step = -1
 	}
 	for n != 0 {
-		t = preferences.AddBusinessDays(c.country, t, step)
+		t = c.nextOpenDay(t, step)
 		if err := c.checkYear(t.Year()); err != nil {
 			return time.Time{}, err
 		}
@@ -140,7 +140,13 @@ func (c Calendar) BusinessDaysBetween(start, end time.Time) (int, error) {
 			}
 		}
 	}
-	return sign * (preferences.BusinessDaysBetween(c.country, a, b) - excluded), nil
+	total := preferences.BusinessDaysBetween(c.country, a, b) - excluded
+	for _, m := range c.makeupEntries() {
+		if d := m.date(); !d.Before(a) && d.Before(b) {
+			total++
+		}
+	}
+	return sign * total, nil
 }
 
 // HasCoverage reports whether a national calendar is available for year.
@@ -148,8 +154,8 @@ func HasCoverage(country choros.Alpha2, year int) bool {
 	return ForCountry(country).HasCoverage(year)
 }
 
-// IsBusinessDay checks the local date against the country's weekend and
-// non-optional national holidays. It returns ErrNoCoverage wrapped with the missing year.
+// IsBusinessDay checks the local date against the country's weekend, make-up
+// workdays and non-optional national holidays. It returns ErrNoCoverage wrapped with the missing year.
 func IsBusinessDay(country choros.Alpha2, t time.Time) (bool, error) {
 	return ForCountry(country).IsBusinessDay(t)
 }

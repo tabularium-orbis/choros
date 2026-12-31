@@ -149,6 +149,7 @@ var reviewedSources = map[string]calendarSource{
 	"CO-2578":  {"CO", "https://www.secretariasenado.gov.co/", "2026-06-01"},
 	"CZ-245":   {"CZ", "https://www.zakonyprolidi.cz/cs/2000-245", "2000-08-09"},
 	"HU-MT":    {"HU", "https://net.jogtar.hu/jogszabaly?docid=a1200001.tv", ""},
+	"HU-10-25": {"HU", "https://njt.jog.gov.hu/jogszabaly/2025-10-20-2X", "2025-04-30"},
 	"RO-CM":    {"RO", "https://legislatie.just.ro/", ""},
 	"ZA-PHA":   {"ZA", "https://www.gov.za/documents/public-holidays-act", "1994-12-07"},
 	"BG-LC":    {"BG", "https://www.government.bg/", ""},

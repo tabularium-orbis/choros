@@ -94,6 +94,7 @@ var sources = table.Table[string, Source]{
 	{Key: "GR-4808", Value: Source{Country: "GR", URL: "https://www.hli.gov.gr/", Published: "2021-06-19"}},
 	{Key: "HK-1823", Value: Source{Country: "HK", URL: "https://www.1823.gov.hk/common/ical/en.json", Published: ""}},
 	{Key: "HR-110", Value: Source{Country: "HR", URL: "https://narodne-novine.nn.hr/clanci/sluzbeni/2019_11_110_2212.html", Published: "2019-11-15"}},
+	{Key: "HU-10-25", Value: Source{Country: "HU", URL: "https://njt.jog.gov.hu/jogszabaly/2025-10-20-2X", Published: "2025-04-30"}},
 	{Key: "HU-MT", Value: Source{Country: "HU", URL: "https://net.jogtar.hu/jogszabaly?docid=a1200001.tv", Published: ""}},
 	{Key: "ID-2026", Value: Source{Country: "ID", URL: "https://kemenkopmk.go.id/sites/default/files/pengumuman/2025-09/SKB%20Libur%20Nasional%20dan%20Cuti%20Bersama%20Tahun%202026.pdf", Published: "2025-09-19"}},
 	{Key: "ID-2027", Value: Source{Country: "ID", URL: "https://www2.kemenkopmk.go.id/sites/default/files/pengumuman/2026-09/SKB%20Libur%20Nasional%20dan%20Cuti%20Bersama%20Tahun%202027.pdf", Published: "2026-09-15"}},
@@ -7684,12 +7685,14 @@ var calendars = []areaCalendar{
 	{"HU", []yearEntries{
 		{2026, []entry{
 			{1, 1, "Újév", National, "", "HU-MT", false, Calculated},
+			{1, 2, "Pihenőnap", Government, "2026. január 10., szombat munkanap; 2026. január 2., péntek pihenőnap", "HU-10-25", false, Confirmed},
 			{3, 15, "Nemzeti ünnep", National, "", "HU-MT", false, Calculated},
 			{4, 3, "Nagypéntek", National, "", "HU-MT", false, Calculated},
 			{4, 6, "Húsvéthétfő", National, "", "HU-MT", false, Calculated},
 			{5, 1, "A munka ünnepe", National, "", "HU-MT", false, Calculated},
 			{5, 25, "Pünkösdhétfő", National, "", "HU-MT", false, Calculated},
 			{8, 20, "Az államalapítás ünnepe", National, "", "HU-MT", false, Calculated},
+			{8, 21, "Pihenőnap", Government, "2026. augusztus 8., szombat munkanap; 2026. augusztus 21., péntek pihenőnap", "HU-10-25", false, Confirmed},
 			{10, 23, "Az 1956-os forradalom ünnepe", National, "", "HU-MT", false, Calculated},
 			{11, 1, "Mindenszentek", National, "", "HU-MT", false, Calculated},
 			{12, 24, "Szenteste", National, "", "HU-MT", false, Calculated},
@@ -9838,5 +9841,12 @@ var calendars = []areaCalendar{
 			{12, 25, "Christmas Day", National, "", "ZA-PHA", false, Calculated},
 			{12, 26, "Day of Goodwill", National, "", "ZA-PHA", false, Calculated},
 		}},
+	}},
+}
+
+var makeupWorkdays = table.Table[string, []makeupEntry]{
+	{Key: "HU", Value: []makeupEntry{
+		{2026, 1, 10, "2026. január 10., szombat munkanap; 2026. január 2., péntek pihenőnap", "HU-10-25"},
+		{2026, 8, 8, "2026. augusztus 8., szombat munkanap; 2026. augusztus 21., péntek pihenőnap", "HU-10-25"},
 	}},
 }

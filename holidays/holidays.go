@@ -9,8 +9,9 @@
 // Use [ForCountry] or [ForSubdivision] to select a calendar. Check
 // [Calendar.HasCoverage] before interpreting a false result from
 // [Calendar.IsHoliday]. Business-day calculations skip weekends and
-// non-optional holidays and return an error wrapping [ErrNoCoverage]
-// when a required year is unavailable.
+// non-optional holidays, count the weekend dates listed by
+// [Calendar.MakeupWorkdays] as working days, and return an error wrapping
+// [ErrNoCoverage] when a required year is unavailable.
 package holidays
 
 import (
@@ -87,6 +88,15 @@ type yearEntries struct {
 type areaCalendar struct {
 	area  string
 	years []yearEntries
+}
+
+// makeupEntry is a published make-up workday. Its table lists each area's
+// entries by date.
+type makeupEntry struct {
+	year         int
+	month        time.Month
+	day          int
+	note, source string
 }
 
 func yearsFor(area string) []yearEntries {
@@ -196,13 +206,19 @@ func (c Calendar) Sources() []Source {
 	}
 	seen := map[Source]bool{}
 	var out []Source
+	add := func(id string) {
+		if s, ok := sources.Get(id); ok && !seen[s] {
+			seen[s] = true
+			out = append(out, s)
+		}
+	}
 	for _, y := range yearsFor(c.area) {
 		for _, e := range y.entries {
-			if s, ok := sources.Get(e.source); ok && !seen[s] {
-				seen[s] = true
-				out = append(out, s)
-			}
+			add(e.source)
 		}
+	}
+	for _, m := range c.makeupEntries() {
+		add(m.source)
 	}
 	sortSources(out)
 	return out
