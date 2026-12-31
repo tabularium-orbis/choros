@@ -48,9 +48,9 @@ python3 -B internal/crossbench.py --suite all --trials 7 --require-all
 python3 -B -m unittest internal.test_crossbench
 ```
 
-## Full 15-package parity snapshot (`v1.20261230.1`, `0.9.0`)
+## Full 15-package parity snapshot (`v1.20261231.0`, `choros-rs` `1.1.0`, `choros-py` `1.0.1`)
 
-Measured on Linux amd64 (Go 1.27.5, `rustc` 1.100.1, Python 3.15.3) with 7 fresh-process trials (`python3 -B internal/crossbench.py --suite all --trials 7 --require-all`) against `choros` `v1.20261230.1`, `choros-rs` `0.9.0`, and `choros-py` `0.9.0`. Python allocation figures measure net retained heap growth per call between `tracemalloc` snapshots.
+Measured on Linux amd64 (Go 1.27.5, `rustc` 1.100.1, Python 3.15.3) with 7 fresh-process trials (`python3 -B internal/crossbench.py --suite all --trials 7 --require-all`) against `choros` `v1.20261231.0`, `choros-rs` `1.1.0` (default features, without `serde`), and `choros-py` `1.0.1`. Python allocation figures measure net retained heap growth per call between `tracemalloc` snapshots.
 
 ### Consumer footprints across all 15 catalogs
 
@@ -61,93 +61,139 @@ Measured on Linux amd64 (Go 1.27.5, `rustc` 1.100.1, Python 3.15.3) with 7 fresh
 | `baseline` | python | 0 | 0 | 0 | 0 |
 | `country` | go | 2,125,984 | 909,312 | 0 | 0 |
 | `country` | rust | 685,696 | 352,256 | 0 | 0 |
-| `country` | python | 166,785 | 166,785 | 40,106 | 3,218,274 |
+| `country` | python | 166,785 | 166,785 | 50,412 | 3,217,735 |
 | `currency` | go | 2,027,680 | 811,008 | 0 | 0 |
 | `currency` | rust | 489,088 | 155,648 | 0 | 0 |
-| `currency` | python | 166,785 | 166,785 | 37,785 | 3,218,174 |
+| `currency` | python | 166,785 | 166,785 | 50,032 | 3,217,885 |
 | `subdivision` | go | 2,478,240 | 1,261,568 | 0 | 0 |
 | `subdivision` | rust | 1,439,360 | 1,105,920 | 0 | 0 |
-| `subdivision` | python | 682,156 | 682,156 | 146,472 | 4,359,014 |
+| `subdivision` | python | 682,156 | 682,156 | 127,459 | 4,359,064 |
 | `holidays` | go | 2,850,976 | 1,634,304 | 0 | 0 |
-| `holidays` | rust | 2,287,232 | 1,953,792 | 0 | 0 |
-| `holidays` | python | 2,588,321 | 2,588,321 | 383,075 | 4,688,888 |
+| `holidays` | rust | 2,283,136 | 1,949,696 | 0 | 0 |
+| `holidays` | python | 2,592,101 | 2,592,101 | 323,876 | 4,684,685 |
 | `timezone` | go | 2,064,544 | 847,872 | 0 | 0 |
 | `timezone` | rust | 562,816 | 229,376 | 0 | 0 |
-| `timezone` | python | 246,215 | 246,215 | 39,811 | 3,501,873 |
+| `timezone` | python | 246,215 | 246,215 | 60,128 | 3,501,763 |
 | `names` | go | 2,367,648 | 1,150,976 | 0 | 0 |
 | `names` | rust | 1,414,784 | 1,081,344 | 0 | 0 |
-| `names` | python | 1,413,087 | 1,413,087 | 58,302 | 7,566,109 |
+| `names` | python | 1,413,087 | 1,413,087 | 239,610 | 7,564,641 |
 | `search` | go | 2,621,600 | 1,404,928 | 0 | 0 |
 | `search` | rust | 1,091,200 | 757,760 | 0 | 0 |
-| `search` | python | 757,629 | 757,629 | 167,065 | 5,564,012 |
+| `search` | python | 757,629 | 757,629 | 134,315 | 5,563,438 |
 | `group` | go | 2,011,296 | 794,624 | 0 | 0 |
 | `group` | rust | 423,552 | 90,112 | 0 | 0 |
-| `group` | python | 175,281 | 175,281 | 40,861 | 3,283,688 |
+| `group` | python | 175,281 | 175,281 | 52,404 | 3,283,432 |
 | `locale` | go | 3,063,968 | 1,847,296 | 0 | 0 |
 | `locale` | rust | 1,853,056 | 1,519,616 | 0 | 0 |
-| `locale` | python | 1,347,859 | 1,347,859 | 346,512 | 6,420,188 |
+| `locale` | python | 1,347,883 | 1,347,883 | 288,990 | 6,421,390 |
 | `geo` | go | 2,019,488 | 802,816 | 0 | 0 |
 | `geo` | rust | 382,592 | 49,152 | 0 | 0 |
-| `geo` | python | 176,545 | 176,545 | 40,403 | 3,275,595 |
+| `geo` | python | 176,759 | 176,759 | 53,742 | 3,276,590 |
 | `historic` | go | 2,003,104 | 786,432 | 0 | 0 |
 | `historic` | rust | 374,400 | 40,960 | 0 | 0 |
-| `historic` | python | 173,439 | 173,439 | 40,390 | 3,264,287 |
+| `historic` | python | 173,506 | 173,506 | 52,953 | 3,264,261 |
 | `preferences` | go | 2,060,448 | 843,776 | 0 | 0 |
 | `preferences` | rust | 456,320 | 122,880 | 0 | 0 |
-| `preferences` | python | 269,759 | 269,759 | 55,489 | 3,310,351 |
+| `preferences` | python | 269,952 | 269,952 | 60,430 | 3,310,945 |
 | `travel` | go | 2,052,256 | 835,584 | 0 | 0 |
 | `travel` | rust | 501,376 | 167,936 | 0 | 0 |
-| `travel` | python | 362,919 | 362,919 | 74,365 | 3,469,690 |
+| `travel` | python | 363,146 | 363,146 | 71,031 | 3,470,637 |
 | `phone` | go | 2,470,048 | 1,253,376 | 0 | 0 |
 | `phone` | rust | 710,272 | 376,832 | 0 | 0 |
-| `phone` | python | 422,264 | 422,264 | 74,565 | 3,706,628 |
+| `phone` | python | 422,599 | 422,599 | 74,177 | 3,708,517 |
 | `address` | go | 2,338,976 | 1,122,304 | 0 | 0 |
 | `address` | rust | 542,336 | 208,896 | 0 | 0 |
-| `address` | python | 1,044,186 | 1,044,186 | 211,931 | 4,887,348 |
+| `address` | python | 1,044,186 | 1,044,186 | 168,120 | 4,886,961 |
 | `base_all` | go | 2,642,080 | 1,425,408 | 0 | 0 |
 | `base_all` | rust | 1,730,176 | 1,396,736 | 0 | 0 |
-| `base_all` | python | 682,156 | 682,156 | 145,419 | 4,359,140 |
+| `base_all` | python | 682,156 | 682,156 | 137,436 | 4,359,671 |
 | `all_catalogs` | go | 6,783,136 | 5,566,464 | 0 | 0 |
-| `all_catalogs` | rust | 8,492,672 | 8,159,232 | 0 | 0 |
-| `all_catalogs` | python | 8,141,467 | 8,141,467 | 1,244,744 | 22,749,994 |
+| `all_catalogs` | rust | 8,484,480 | 8,151,040 | 0 | 0 |
+| `all_catalogs` | python | 8,146,307 | 8,146,307 | 1,164,614 | 22,753,107 |
 
-### Extended catalog lookup latency and heap allocations (`0.6.0`–`0.9.0`)
+### Lookup latency and heap allocations across all suites
 
 | Case | go cold | go warm | go warm B (allocs) | rust cold | rust warm | rust warm B (allocs) | python cold | python warm | python warm B (allocs) |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `group.by_code` | 10.2 µs | 396 ns | 448 (1) | 7.74 µs | 16 ns | 0 (0) | 5.15 µs | 216 ns | 0 (0) |
-| `group.by_country` | 25.3 µs | 3.50 µs | 4,048 (5) | 1.82 µs | 28 ns | 0 (0) | 4.12 µs | 187 ns | 0 (0) |
-| `locale.by_language` | 6.75 µs | 346 ns | 160 (1) | 9.93 µs | 409 ns | 3 (1) | 6.80 µs | 326 ns | 0 (0) |
-| `locale.parse_bcp47.maximize` | 10.3 µs | 642 ns | 32 (4) | 27.4 µs | 707 ns | 55 (15) | 38.3 µs | 5.84 µs | 0 (0) |
-| `locale.match_accept_language` | 28.6 µs | 4.11 µs | 1,472 (16) | 41.6 µs | 3.39 µs | 1,188 (65) | 98.1 µs | 33.3 µs | 0 (0) |
-| `geo.shares_border` | 7.72 µs | 110 ns | 0 (0) | 4.91 µs | 49 ns | 0 (0) | 5.72 µs | 332 ns | 0 (0) |
-| `geo.distance_km` | 13.8 µs | 470 ns | 112 (7) | 17.8 µs | 111 ns | 0 (0) | 33.7 µs | 1.22 µs | 0 (0) |
-| `geo.nearest` | 96.2 µs | 16.9 µs | 64 (4) | 43.9 µs | 9.23 µs | 0 (0) | 276.6 µs | 159.4 µs | 0 (0) |
-| `historic.by_code` | 16.8 µs | 270 ns | 240 (1) | 4.03 µs | 22 ns | 0 (0) | 4.84 µs | 250 ns | 0 (0) |
-| `historic.by_successor` | 9.92 µs | 195 ns | 144 (2) | 3.89 µs | 21 ns | 0 (0) | 5.11 µs | 232 ns | 0 (0) |
-| `preferences.by_country` | 2.12 µs | 51 ns | 0 (0) | 4.55 µs | 31 ns | 0 (0) | 3.43 µs | 239 ns | 0 (0) |
-| `preferences.add_business_days` | 4.73 µs | 163 ns | 0 (0) | 4.28 µs | 67 ns | 0 (0) | 29.2 µs | 1.88 µs | 0 (0) |
-| `travel.by_country` | 4.66 µs | 145 ns | 64 (2) | 1.74 µs | 33 ns | 0 (0) | 3.38 µs | 248 ns | 0 (0) |
-| `travel.is_emergency_number` | 58.3 µs | 263 ns | 40 (2) | 13.1 µs | 173 ns | 0 (0) | 143.9 µs | 998 ns | 0 (0) |
-| `phone.validate_e164` | 212.1 µs | 2.27 µs | 568 (10) | 34.1 µs | 1.28 µs | 404 (6) | 762.6 µs | 5.63 µs | 0 (0) |
-| `phone.parse_e164` | 234.3 µs | 2.28 µs | 568 (10) | 36.9 µs | 1.30 µs | 407 (6) | 915.1 µs | 6.36 µs | 0 (0) |
-| `phone.format_national` | 298.2 µs | 1.95 µs | 240 (8) | 36.8 µs | 1.55 µs | 82 (9) | 843.5 µs | 6.00 µs | 0 (0) |
-| `phone.format_dialing` | 150.7 µs | 500 ns | 128 (3) | 23.0 µs | 206 ns | 29 (3) | 295.4 µs | 2.42 µs | 0 (0) |
-| `address.validate_postal_code` | 193.5 µs | 918 ns | 456 (2) | 21.1 µs | 3.79 µs | 8 (1) | 777.6 µs | 1.00 µs | 0 (0) |
-| `address.validate_subdivision_postal_code` | 80.8 µs | 4.63 µs | 608 (42) | 32.9 µs | 3.71 µs | 332 (55) | 281.6 µs | 14.5 µs | 0 (0) |
-| `address.render` | 14.8 µs | 595 ns | 184 (7) | 23.9 µs | 427 ns | 351 (14) | 31.7 µs | 3.44 µs | 0 (0) |
-| `address.validate` | 77.1 µs | 1.07 µs | 93 (4) | 22.9 µs | 867 ns | 28 (11) | 319.3 µs | 4.97 µs | 0 (0) |
-| `search.languages` | 12.01 ms | 58.7 µs | 1,312 (8) | 118.3 µs | 51.8 µs | 221 (5) | 230.06 ms | 7.38 ms | 5 (0) |
-| `search.scripts` | 2.84 ms | 8.34 µs | 200 (4) | 52.0 µs | 14.0 µs | 89 (4) | 221.09 ms | 615.9 µs | 5 (0) |
-| `search.groups` | 16.9 µs | 267 ns | 168 (3) | 9.85 µs | 37 ns | 8 (1) | 158.29 ms | 1.81 µs | 0 (0) |
-| `search.subdivisions.text` | 3.61 ms | 41.5 µs | 112 (4) | 102.0 µs | 63.4 µs | 80 (4) | 42.13 ms | 1.57 ms | 6 (0) |
-| `search.subdivisions.country` | 20.6 µs | 350 ns | 80 (1) | 23.2 µs | 239 ns | 106 (4) | 42.56 ms | 2.88 µs | 0 (0) |
+| `country.by_alpha2` | 3.57 µs | 246 ns | 72 (5) | 602 ns | 24 ns | 0 (0) | 2.03 µs | 185 ns | 0 (0) |
+| `country.by_alpha3` | 2.77 µs | 223 ns | 56 (4) | 7.91 µs | 24 ns | 0 (0) | 3.42 µs | 187 ns | 0 (0) |
+| `country.by_numeric` | 2.58 µs | 179 ns | 64 (4) | 12.3 µs | 54 ns | 0 (0) | 2.94 µs | 108 ns | 0 (0) |
+| `country.by_name.ascii` | 7.32 µs | 271 ns | 80 (5) | 16.5 µs | 193 ns | 14 (1) | 874.4 µs | 1.56 µs | 0 (0) |
+| `country.by_name.folded` | 10.4 µs | 571 ns | 104 (6) | 18.6 µs | 203 ns | 16 (1) | 860.7 µs | 1.95 µs | 0 (0) |
+| `country.miss` | 1.06 µs | 74 ns | 0 (0) | 561 ns | 24 ns | 0 (0) | 1.53 µs | 158 ns | 0 (0) |
+| `currency.by_code` | 2.37 µs | 129 ns | 24 (2) | 1.28 µs | 25 ns | 0 (0) | 3.66 µs | 190 ns | 0 (0) |
+| `currency.by_numeric` | 1.90 µs | 92 ns | 16 (1) | 12.4 µs | 56 ns | 0 (0) | 3.20 µs | 108 ns | 0 (0) |
+| `currency.by_name` | 3.83 µs | 199 ns | 40 (2) | 12.8 µs | 206 ns | 17 (1) | 339.6 µs | 2.12 µs | 0 (0) |
+| `subdivision.by_code` | 3.12 µs | 99 ns | 8 (1) | 10.8 µs | 52 ns | 0 (0) | 3.65 µs | 196 ns | 0 (0) |
+| `subdivision.by_country` | 4.03 µs | 1.41 µs | 2,304 (1) | 5.30 µs | 51 ns | 0 (0) | 3.30 µs | 181 ns | 0 (0) |
+| `subdivision.by_name.exact` | 8.40 µs | 3.07 µs | 536 (38) | 26.7 µs | 2.62 µs | 265 (27) | 80.1 µs | 33.1 µs | 0 (0) |
+| `subdivision.by_name.partial` | 16.2 µs | 8.20 µs | 1,472 (99) | 32.2 µs | 8.52 µs | 853 (77) | 162.2 µs | 104.6 µs | 0 (0) |
+| `subdivision.top_level` | 16.3 µs | 3.53 µs | 5,744 (6) | 5.68 µs | 59 ns | 0 (0) | 10.6 µs | 1.78 µs | 0 (0) |
+| `subdivision.children` | 5.75 µs | 313 ns | 320 (1) | 11.0 µs | 256 ns | 0 (0) | 3.39 µs | 179 ns | 0 (0) |
+| `subdivision.by_category` | 24.4 µs | 8.51 µs | 12,392 (64) | 10.1 µs | 1.00 µs | 341 (58) | 14.1 µs | 4.31 µs | 0 (0) |
+| `conformance.base` | 397.1 µs | 362.5 µs | 146,272 (3079) | 301.2 µs | 190.7 µs | 13,925 (1169) | 2.84 ms | 1.60 ms | 3 (0) |
+| `holidays.is_holiday` | 2.31 µs | 140 ns | 0 (0) | 8.79 µs | 45 ns | 0 (0) | 14.0 µs | 664 ns | 0 (0) |
+| `holidays.is_business_day` | 3.39 µs | 249 ns | 0 (0) | 8.77 µs | 49 ns | 0 (0) | 23.2 µs | 1.36 µs | 0 (0) |
+| `holidays.business_days_between` | 5.18 µs | 1.02 µs | 0 (0) | 7.80 µs | 117 ns | 0 (0) | 35.3 µs | 3.51 µs | 0 (0) |
+| `holidays.add_business_days` | 11.1 µs | 6.94 µs | 0 (0) | 11.1 µs | 1.56 µs | 0 (0) | 61.6 µs | 31.1 µs | 0 (0) |
+| `holidays.next_holiday` | 3.69 µs | 296 ns | 0 (0) | 11.5 µs | 55 ns | 0 (0) | 16.5 µs | 1.07 µs | 0 (0) |
+| `conformance.holidays` | 1.93 ms | 1.94 ms | 73,891 (2735) | 345.2 µs | 283.0 µs | 0 (0) | 7.34 ms | 6.96 ms | 1 (0) |
+| `timezone.by_id` | 98.6 µs | 157 ns | 16 (1) | 7.96 µs | 68 ns | 0 (0) | 4.61 µs | 209 ns | 0 (0) |
+| `timezone.resolve.alias` | 2.35 µs | 130 ns | 16 (1) | 9.16 µs | 82 ns | 0 (0) | 5.74 µs | 232 ns | 0 (0) |
+| `timezone.by_country` | 7.64 µs | 1.82 µs | 1,536 (17) | 6.48 µs | 32 ns | 0 (0) | 3.89 µs | 194 ns | 0 (0) |
+| `timezone.from_windows` | 1.89 µs | 92 ns | 0 (0) | 6.65 µs | 78 ns | 0 (0) | 5.27 µs | 337 ns | 0 (0) |
+| `timezone.to_windows` | 1.55 µs | 106 ns | 0 (0) | 5.72 µs | 89 ns | 0 (0) | 6.70 µs | 377 ns | 0 (0) |
+| `timezone.nearest` | 22.6 µs | 18.7 µs | 16 (1) | 32.2 µs | 9.59 µs | 0 (0) | 234.7 µs | 168.3 µs | 0 (0) |
+| `conformance.timezone` | 244.2 µs | 116.5 µs | 7,752 (126) | 118.1 µs | 54.0 µs | 0 (0) | 996.0 µs | 888.7 µs | 0 (0) |
+| `names.country.fallback` | 16.4 µs | 394 ns | 117 (4) | 18.5 µs | 486 ns | 130 (10) | 26.3 µs | 2.94 µs | 0 (0) |
+| `names.currency` | 18.4 µs | 322 ns | 53 (3) | 17.1 µs | 459 ns | 125 (9) | 19.8 µs | 2.13 µs | 0 (0) |
+| `names.currency_symbol` | 1.02 µs | 35 ns | 0 (0) | 6.09 µs | 83 ns | 3 (1) | 5.16 µs | 241 ns | 0 (0) |
+| `names.native_country` | 962 ns | 34 ns | 0 (0) | 8.36 µs | 69 ns | 2 (1) | 4.38 µs | 197 ns | 0 (0) |
+| `conformance.names` | 149.9 µs | 38.9 µs | 7,264 (340) | 131.4 µs | 46.4 µs | 11,084 (810) | 357.1 µs | 246.3 µs | 0 (0) |
+| `search.countries.code` | 8.04 µs | 439 ns | 448 (5) | 1.11 µs | 40 ns | 8 (1) | 5.89 µs | 428 ns | 0 (0) |
+| `search.countries.exact` | 3.38 ms | 14.2 µs | 472 (7) | 51.4 µs | 25.1 µs | 83 (4) | 1.34 ms | 824.2 µs | 0 (0) |
+| `search.countries.prefix` | 3.23 ms | 15.9 µs | 1,952 (16) | 62.9 µs | 24.1 µs | 83 (4) | 1.41 ms | 861.1 µs | 0 (0) |
+| `search.countries.typo` | 3.17 ms | 10.5 µs | 472 (7) | 42.9 µs | 16.0 µs | 83 (4) | 1.33 ms | 787.0 µs | 0 (0) |
+| `search.currencies.symbol` | 2.83 ms | 2.48 µs | 2,368 (18) | 8.68 µs | 51 ns | 144 (1) | 10.2 µs | 919 ns | 0 (0) |
+| `search.currencies.text` | 2.83 ms | 12.6 µs | 192 (6) | 55.2 µs | 16.6 µs | 125 (5) | 946.4 µs | 684.0 µs | 0 (0) |
+| `search.timezones.city` | 6.59 ms | 34.4 µs | 176 (6) | 93.6 µs | 38.4 µs | 157 (4) | 3.02 ms | 2.30 ms | 0 (0) |
+| `search.timezones.country` | 6.29 ms | 47.0 µs | 2,288 (24) | 117.7 µs | 56.0 µs | 531 (6) | 3.09 ms | 2.56 ms | 0 (0) |
+| `conformance.search` | 11.56 ms | 2.45 ms | 134,088 (1228) | 3.25 ms | 3.16 ms | 13,539 (429) | 95.08 ms | 97.62 ms | 4 (0) |
+| `group.by_code` | 5.53 µs | 335 ns | 448 (1) | 6.84 µs | 15 ns | 0 (0) | 4.11 µs | 206 ns | 0 (0) |
+| `group.by_country` | 16.6 µs | 2.75 µs | 4,048 (5) | 4.52 µs | 26 ns | 0 (0) | 3.68 µs | 175 ns | 0 (0) |
+| `locale.by_language` | 3.47 µs | 277 ns | 160 (1) | 9.70 µs | 340 ns | 3 (1) | 4.91 µs | 289 ns | 0 (0) |
+| `locale.parse_bcp47.maximize` | 5.43 µs | 542 ns | 32 (4) | 22.3 µs | 556 ns | 55 (15) | 24.8 µs | 5.06 µs | 0 (0) |
+| `locale.match_accept_language` | 16.8 µs | 3.23 µs | 1,472 (16) | 37.7 µs | 2.92 µs | 1,188 (65) | 75.4 µs | 27.9 µs | 0 (0) |
+| `geo.shares_border` | 8.74 µs | 96 ns | 0 (0) | 4.47 µs | 42 ns | 0 (0) | 3.69 µs | 301 ns | 0 (0) |
+| `geo.distance_km` | 8.38 µs | 398 ns | 112 (7) | 16.3 µs | 94 ns | 0 (0) | 27.4 µs | 1.04 µs | 0 (0) |
+| `geo.nearest` | 76.6 µs | 15.1 µs | 64 (4) | 32.5 µs | 7.79 µs | 0 (0) | 217.4 µs | 142.1 µs | 0 (0) |
+| `historic.by_code` | 9.79 µs | 222 ns | 240 (1) | 1.12 µs | 17 ns | 0 (0) | 3.87 µs | 223 ns | 0 (0) |
+| `historic.by_successor` | 6.41 µs | 169 ns | 144 (2) | 4.25 µs | 19 ns | 0 (0) | 3.48 µs | 217 ns | 0 (0) |
+| `preferences.by_country` | 962 ns | 45 ns | 0 (0) | 3.79 µs | 28 ns | 0 (0) | 3.04 µs | 225 ns | 0 (0) |
+| `preferences.add_business_days` | 2.90 µs | 143 ns | 0 (0) | 4.22 µs | 61 ns | 0 (0) | 18.3 µs | 1.74 µs | 0 (0) |
+| `travel.by_country` | 1.83 µs | 121 ns | 64 (2) | 872 ns | 25 ns | 0 (0) | 2.69 µs | 222 ns | 0 (0) |
+| `travel.is_emergency_number` | 39.0 µs | 226 ns | 40 (2) | 9.39 µs | 144 ns | 0 (0) | 125.1 µs | 843 ns | 0 (0) |
+| `phone.validate_e164` | 181.0 µs | 1.98 µs | 568 (10) | 32.0 µs | 1.09 µs | 404 (6) | 619.8 µs | 4.94 µs | 0 (0) |
+| `phone.parse_e164` | 171.4 µs | 1.85 µs | 568 (10) | 27.8 µs | 1.07 µs | 407 (6) | 604.5 µs | 5.13 µs | 0 (0) |
+| `phone.format_national` | 206.4 µs | 1.67 µs | 240 (8) | 34.6 µs | 1.27 µs | 82 (9) | 715.6 µs | 5.05 µs | 0 (0) |
+| `phone.format_dialing` | 93.5 µs | 411 ns | 128 (3) | 16.8 µs | 167 ns | 29 (3) | 216.2 µs | 2.04 µs | 0 (0) |
+| `address.validate_postal_code` | 158.0 µs | 744 ns | 456 (2) | 19.9 µs | 3.04 µs | 8 (1) | 555.7 µs | 861 ns | 0 (0) |
+| `address.validate_subdivision_postal_code` | 53.2 µs | 3.82 µs | 608 (42) | 25.9 µs | 3.06 µs | 332 (55) | 191.9 µs | 12.2 µs | 0 (0) |
+| `address.render` | 8.92 µs | 545 ns | 184 (7) | 16.5 µs | 340 ns | 351 (14) | 23.8 µs | 3.06 µs | 0 (0) |
+| `address.validate` | 60.5 µs | 910 ns | 93 (4) | 11.3 µs | 720 ns | 28 (11) | 234.6 µs | 4.40 µs | 0 (0) |
+| `search.languages` | 9.53 ms | 49.2 µs | 1,312 (8) | 87.8 µs | 41.9 µs | 221 (5) | 162.40 ms | 5.51 ms | 5 (0) |
+| `search.scripts` | 2.15 ms | 6.97 µs | 200 (4) | 40.4 µs | 11.9 µs | 89 (4) | 159.16 ms | 507.7 µs | 5 (0) |
+| `search.groups` | 10.7 µs | 218 ns | 168 (3) | 9.09 µs | 35 ns | 8 (1) | 157.69 ms | 1.70 µs | 0 (0) |
+| `search.subdivisions.text` | 2.74 ms | 32.5 µs | 112 (4) | 78.2 µs | 49.3 µs | 80 (4) | 40.64 ms | 1.54 ms | 6 (0) |
+| `search.subdivisions.country` | 14.6 µs | 298 ns | 80 (1) | 14.3 µs | 186 ns | 106 (4) | 38.26 ms | 2.68 µs | 0 (0) |
 
-### Key takeaways from the `0.9.0` full-parity snapshot
+### Key takeaways from the `1.1.0` full-parity snapshot
 
-- **Per-module dead-code elimination vs full-library footprint:** Individual Rust consumers stay tiny (`+40 KiB` for `historic`, `+48 KiB` for `geo`, `+88 KiB` for `group`, `+120 KiB` for `preferences`, `+164 KiB` for `travel`, `+204 KiB` for `address`, `+368 KiB` for `phone`) with `0 µs / 0 B` init. Importing all 15 catalogs together (`all_catalogs`) produces a `6.78 MB` Go binary (`+5.57 MB` delta), an `8.49 MB` Rust binary (`+8.16 MB` delta, including static pre-folded `.rodata` search slabs for all 7 search domains), and `8.14 MB` of Python source (`1.24 s` / `22.75 MB` retained heap only if every lazy module is eagerly loaded).
-- **Zero-dependency Rust matcher (`travel`, `phone`, `address`):** `choros-rs`'s shared zero-allocation backtracking matcher (`src/pattern.rs`, validated at generation time by `choros-gen`) eliminates cold regex compilation (`13–37 µs` cold vs `58–298 µs` in Go and `144–915 µs` in Python) and outperforms Go on warm `travel.is_emergency_number` (`173 ns` / `0 B` vs `263 ns`) and all four `phone.*` benchmarks (`206 ns–1.55 µs` vs `500 ns–2.28 µs`). On large alternation postal regexes like GB (`address.validate_postal_code`), Go's cached RE2 DFA (`918 ns`) and Python's C `re` engine (`1.00 µs`) win warm throughput against Rust's backtracking matcher (`3.79 µs`), while Rust stays `9×` faster cold (`21.1 µs` vs `193.5 µs`).
-- **Static `.rodata` search slabs vs lazy builders (`languages`, `scripts`, `subdivisions`):** Rust's pre-folded `.rodata` tables avoid Go's first-query index build (`118 µs` vs `12.01 ms` cold on `search.languages` — **101× faster cold**; `102 µs` vs `3.61 ms` on `search.subdivisions.text` — **35× faster cold**) and keep `search.groups` at `37 ns` warm. Python's separate lazy `_generated_search_locales.py` and `_generated_search_subdivisions.py` modules keep `import choros` (`167 KB`) and `search.countries` (`758 KB`) light while paying a one-time `42–230 ms` lazy load when language/subdivision search is first invoked.
+- **No measurable change since `0.9.0`:** The `0.9.0` set (`choros` `v1.20261230.1`) was measured again on the same machine, between two passes of the current releases. The median warm-latency ratio of current to `0.9.0` is 0.98 for Go, 1.00 for Rust, and 1.00 for Python. Only `historic.by_code` in Rust moved by more than 10% in both passes (19 ns to 17 ns). Warm allocations are unchanged, and artifact sizes moved by less than 0.3%.
+- **Timing noise:** The two current passes differ by a median of 1–3% on warm latency (21% at most) and 2–10% on cold latency (up to 136% on microsecond-scale calls). Treat small cold differences as noise. The tables show the first pass.
+- **Footprint:** Single-catalog Rust consumers add from 40 KiB (`historic`) to 1.9 MiB (`holidays`), with `0 µs / 0 B` init. Importing all 15 catalogs produces a `6.78 MB` Go binary (`+5.57 MB`), an `8.48 MB` Rust binary (`+8.15 MB`, including the static search tables), and `8.15 MB` of Python source (`1.16 s` / `22.75 MB` retained heap only if every lazy module is loaded).
+- **Rust matcher (`travel`, `phone`, `address`):** `choros-rs` compiles no regexes at run time, so its cold validation and formatting calls take `9–35 µs`, against `39–206 µs` in Go and `125–716 µs` in Python (excluding `address.render`, which matches no patterns). It is also faster than Go on all four warm `phone.*` cases (`167 ns–1.27 µs` vs `411 ns–1.98 µs`). On large alternations such as the GB postal pattern (`address.validate_postal_code`), Go (`744 ns`) and Python (`861 ns`) beat Rust (`3.04 µs`) when warm, while Rust stays about `8×` faster than Go cold.
+- **Static search tables vs lazy builders:** Rust avoids Go's first-query index build (`87.8 µs` vs `9.53 ms` cold on `search.languages`, `78.2 µs` vs `2.74 ms` on `search.subdivisions.text`). Once warm, Go is faster than Rust on most text searches, including `search.countries.exact` (`14.2 µs` vs `25.1 µs`). Python pays a one-time `38–162 ms` load on the first language, script, group, or subdivision search.
 
 ## Baseline snapshot (`v1.20261229.0`, `0.1.0` candidates)
 
