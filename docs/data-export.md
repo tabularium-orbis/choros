@@ -31,7 +31,12 @@ Pin a release and its checksum. Published files are never replaced.
 
 Files are UTF-8 with everything under a `choros-data-<tag>/` directory. An absent field has no value: a country without `numeric` has no ISO numeric code, and uninhabited territories with no IANA time zone (`BV`, `HM`) omit `coordinates`.
 
-`schema_version` increases when an existing reader could misread the files. New fields and files can appear without a new version.
+`schema_version` increases when an existing reader could misread the files. New fields and files can appear without a new version, unless ignoring them gives wrong answers.
+
+| Version | Change |
+| ---: | --- |
+| 2 | Added `makeup_workdays` to `holidays.json`. A version 1 reader would count these dates as weekends. |
+| 1 | First version |
 
 ## Reading the catalogs
 
@@ -47,6 +52,7 @@ Files are UTF-8 with everything under a `choros-data-<tag>/` directory. An absen
 - `years` lists the covered years. **A year that is not listed has no data.** Report an error for it, never “no holiday”.
 - `optional` holidays are working days. All other types are days off.
 - `weekend` lists the country's CLDR weekend days.
+- `makeup_workdays` lists the weekend dates in that year that are working days, with `date`, `status`, `source` and an optional `note`. It is absent when there are none. A date is a working day when it is not a day off, and is either outside the weekend or in this list.
 - `date` is a civil date without a time zone.
 - `status` separates `confirmed` dates from `calculated` and `provisional` ones.
 

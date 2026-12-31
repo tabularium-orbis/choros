@@ -212,6 +212,17 @@ func TestCalendarsRoundTrip(t *testing.T) {
 			if !reflect.DeepEqual(got, c.Holidays(y.Year)) {
 				t.Errorf("%s %d: holidays differ", cal.Code, y.Year)
 			}
+			var makeup []holidays.MakeupWorkday
+			for _, m := range y.MakeupWorkdays {
+				d, err := time.Parse(time.DateOnly, m.Date)
+				if err != nil {
+					t.Fatal(err)
+				}
+				makeup = append(makeup, holidays.MakeupWorkday{Date: d, Country: cal.Country, Subdivision: cal.Subdivision, Note: m.Note, Source: m.Source, Status: m.Status})
+			}
+			if !reflect.DeepEqual(makeup, c.MakeupWorkdays(y.Year)) {
+				t.Errorf("%s %d: make-up workdays differ", cal.Code, y.Year)
+			}
 		}
 		if !slices.Equal(years, c.Coverage()) {
 			t.Errorf("%s: years = %v", cal.Code, years)

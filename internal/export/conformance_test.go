@@ -2,6 +2,7 @@ package main
 
 import (
 	"cmp"
+	"fmt"
 	"maps"
 	"math"
 	"reflect"
@@ -30,11 +31,12 @@ type reader struct {
 	years   map[int]bool
 	weekend []string
 	off     map[string]bool
+	makeup  []string
 }
 
 func (r reader) working(d time.Time) (working, covered bool) {
 	weekend := slices.Contains(r.weekend, strings.ToLower(d.Weekday().String()))
-	return !weekend && !r.off[day(d)], r.years[d.Year()]
+	return (!weekend || slices.Contains(r.makeup, day(d))) && !r.off[day(d)], r.years[d.Year()]
 }
 
 func (r reader) answer(function string, args []any) (want any, covered bool) {
@@ -45,6 +47,16 @@ func (r reader) answer(function string, args []any) (want any, covered bool) {
 	switch function {
 	case "holidays.is_holiday":
 		return r.off[day(at(1))], r.years[at(1).Year()]
+	case "holidays.is_makeup_workday":
+		return slices.Contains(r.makeup, day(at(1))), true
+	case "holidays.makeup_workdays":
+		dates := []any{}
+		for _, d := range r.makeup {
+			if strings.HasPrefix(d, fmt.Sprintf("%04.0f-", args[1])) {
+				dates = append(dates, d)
+			}
+		}
+		return dates, true
 	case "holidays.is_business_day":
 		return r.working(at(1))
 	case "holidays.next_holiday":
@@ -99,13 +111,16 @@ func TestHolidayCasesFollowFromExport(t *testing.T) {
 	members := exported(t)
 	readers := map[string]reader{}
 	for _, cal := range decode[[]calendar](t, members["holidays.json"]) {
-		r := reader{map[int]bool{}, cal.Weekend, map[string]bool{}}
+		r := reader{map[int]bool{}, cal.Weekend, map[string]bool{}, nil}
 		for _, y := range cal.Years {
 			r.years[y.Year] = true
 			for _, h := range y.Holidays {
 				if h.Type != holidays.Optional {
 					r.off[h.Date] = true
 				}
+			}
+			for _, m := range y.MakeupWorkdays {
+				r.makeup = append(r.makeup, m.Date)
 			}
 		}
 		readers[cal.Code] = r
@@ -117,7 +132,7 @@ func TestHolidayCasesFollowFromExport(t *testing.T) {
 		}
 		checked++
 		want, covered := readers[c.Args[0].(string)].answer(c.Function, c.Args)
-		if covered != (c.Error == "") || covered && want != c.Want {
+		if covered != (c.Error == "") || covered && !reflect.DeepEqual(want, c.Want) {
 			t.Errorf("%s%v = %v (error %q), export gives %v (covered %v)", c.Function, c.Args, c.Want, c.Error, want, covered)
 		}
 	}
@@ -185,6 +200,8 @@ func TestKnownCases(t *testing.T) {
 		{Function: "subdivision.by_country", Args: []any{"ZZ"}, Want: []any{}},
 		{Function: "holidays.is_business_day", Args: []any{"US", "2026-12-25"}, Want: false},
 		{Function: "holidays.is_business_day", Args: []any{"ZZ", "2026-01-01"}, Error: noCoverage},
+		{Function: "holidays.is_business_day", Args: []any{"HU", "2026-01-10"}, Want: true},
+		{Function: "holidays.makeup_workdays", Args: []any{"HU", 2026.0}, Want: []any{"2026-01-10", "2026-08-08"}},
 		{Function: "timezone.by_id", Args: []any{"america/sao_paulo"}, Want: "America/Sao_Paulo"},
 		{Function: "timezone.canonical", Args: []any{"Asia/Calcutta"}, Want: "Asia/Kolkata"},
 		{Function: "timezone.from_windows", Args: []any{"Eastern Standard Time", "CA"}, Want: "America/Toronto"},
@@ -267,7 +284,7 @@ func TestKnownCases(t *testing.T) {
 		}
 		seen[c.Function] = true
 	}
-	if len(seen) != 112 {
+	if len(seen) != 114 {
 		t.Errorf("%d functions covered: %v", len(seen), seen)
 	}
 }

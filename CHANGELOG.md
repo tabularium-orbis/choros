@@ -5,6 +5,14 @@ This project uses CalVer tags (`v1.YYYYMMDD.N`).
 
 ## [Unreleased]
 
+### Added
+- Make-up workdays: weekend dates that a decree turns into working days. `Calendar.MakeupWorkdays` and `Calendar.IsMakeupWorkday`, with package-level country shortcuts, list and check them.
+- Hungary (`HU`) 2026 schedule from 10/2025. (IV. 30.) NGM rendelet: January 2 and August 21 are rest days, and Saturdays January 10 and August 8 are make-up workdays.
+
+### Changed
+- `IsBusinessDay`, `NextBusinessDay`, `AddBusinessDays` and `BusinessDaysBetween` count make-up workdays as working days. Only Hungary's 2026 results change.
+- The data export is now `schema_version` 2, with an optional `makeup_workdays` list per calendar year and conformance cases for `holidays.makeup_workdays` and `holidays.is_makeup_workday`. Version 1 readers must be updated.
+
 ## [v1.20261231.2] - 2026-12-31
 
 ### Added

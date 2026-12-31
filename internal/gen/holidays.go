@@ -932,5 +932,8 @@ func emitHolidays(root, dir string) error {
 		b.WriteString("}},\n")
 	}
 	b.WriteString("}\n")
+	if err := emitMakeupWorkdays(&b, makeupWorkdays, byArea, allSources); err != nil {
+		return err
+	}
 	return writeFormattedGo(filepath.Join(root, "holidays", "data_gen.go"), b.Bytes())
 }

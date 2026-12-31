@@ -166,6 +166,7 @@ func (s *suite) holidays() {
 		for _, year := range years {
 			// Counts for the whole year check every holiday and weekend.
 			s.businessDaysBetween(c, date(year, 1, 1), date(year+1, 1, 1))
+			s.makeupWorkdays(c, year)
 		}
 		first, last := years[0], years[len(years)-1]
 		s.businessDay(c, date(first-1, 12, 31))
@@ -190,12 +191,44 @@ func (s *suite) holidays() {
 		s.businessDaysBetween(c, mid, mid)
 		s.businessDaysBetween(c, date(year, 12, 1), mid)
 	}
+	// Sample calendars without make-up workdays, and years outside coverage.
+	for _, code := range []string{"BR", "HU", "ZZ"} {
+		c := calendarFor(code)
+		for _, year := range []int{1900, 2026, 2027} {
+			s.add("holidays.makeup_workdays", makeupDates(c, year), code, year)
+			s.add("holidays.is_makeup_workday", c.IsMakeupWorkday(date(year, 1, 10)), code, day(date(year, 1, 10)))
+		}
+	}
 	for _, code := range []string{"", "ZZ", "AQ", "ZZ-ZZ"} {
 		c := calendarFor(code)
 		s.add("holidays.coverage", []int{}, code)
 		_, err := c.IsBusinessDay(date(2026, 1, 1))
 		s.covered("holidays.is_business_day", nil, err, code, "2026-01-01")
 	}
+}
+
+// makeupWorkdays records every function around each make-up workday of year.
+func (s *suite) makeupWorkdays(c holidays.Calendar, year int) {
+	for _, m := range c.MakeupWorkdays(year) {
+		for i := -2; i <= 2; i++ {
+			d := m.Date.AddDate(0, 0, i)
+			s.add("holidays.is_makeup_workday", c.IsMakeupWorkday(d), c.String(), day(d))
+			s.businessDay(c, d)
+			for _, n := range []int{-5, -1, 0, 1, 5} {
+				s.addBusinessDays(c, d, n)
+			}
+			s.businessDaysBetween(c, m.Date, d)
+		}
+		s.add("holidays.is_holiday", c.IsHoliday(m.Date), c.String(), day(m.Date))
+	}
+}
+
+func makeupDates(c holidays.Calendar, year int) []string {
+	out := []string{}
+	for _, m := range c.MakeupWorkdays(year) {
+		out = append(out, day(m.Date))
+	}
+	return out
 }
 
 func (s *suite) businessDay(c holidays.Calendar, t time.Time) {

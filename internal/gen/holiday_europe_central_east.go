@@ -27,9 +27,10 @@ func czechia(year int) []event {
 
 // Hungary statutory public holidays under Act I of 2012 § 102(1), including
 // December 24 (Szenteste) added permanently by Act LXXII of 2026 (effective 2026-11-14).
+// A yearly decree can also swap a weekday for a Saturday; see makeupWorkdays.
 func hungary(year int) []event {
 	r := rules{year, easterSunday(year), "HU-MT"}
-	return []event{
+	out := []event{
 		r.fixed("01-01", "Újév"),
 		r.fixed("03-15", "Nemzeti ünnep"),
 		r.easterDay(-2, "Nagypéntek"),
@@ -43,6 +44,22 @@ func hungary(year int) []event {
 		r.fixed("12-25", "Karácsony"),
 		r.fixed("12-26", "Karácsony másnapja"),
 	}
+	if year == 2026 {
+		for _, rest := range hungaryRestDays2026 {
+			e := r.decreed(rest.date, "Pihenőnap", "HU-10-25", false)
+			e.kind, e.note = "Government", rest.note
+			out = append(out, e)
+		}
+	}
+	return mergeSameDate(out)
+}
+
+// hungaryRestDays2026 are the weekdays that 10/2025. (IV. 30.) NGM rendelet, § 2
+// swaps for a Saturday. 4/2026. (XI. 13.) SZCSM rendelet repealed point c, which
+// swapped December 24 for December 12, when December 24 became a public holiday.
+var hungaryRestDays2026 = []struct{ date, note string }{
+	{"2026-01-02", "2026. január 10., szombat munkanap; 2026. január 2., péntek pihenőnap"},
+	{"2026-08-21", "2026. augusztus 8., szombat munkanap; 2026. augusztus 21., péntek pihenőnap"},
 }
 
 // Romania statutory public holidays under Labour Code (Law 53/2003) Art. 139.

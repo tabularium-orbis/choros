@@ -455,8 +455,8 @@ func TestAdditionalStatutoryCountries(t *testing.T) {
 		!holidays.IsHoliday(choros.CZ, time.Date(2026, 11, 17, 0, 0, 0, 0, time.UTC)) {
 		t.Fatalf("CZ 2026 check failed: len=%d", len(got))
 	}
-	// Hungary: 12 statutory public holidays (Act I of 2012 § 102(1), Dec 24 added by Act LXXII of 2026).
-	if got := holidays.ByCountry(choros.HU, 2026); len(got) != 12 ||
+	// Hungary: 12 statutory public holidays (Act I of 2012 § 102(1), Dec 24 added by Act LXXII of 2026), plus two rest days swapped by decree.
+	if got := holidays.ByCountry(choros.HU, 2026); len(got) != 14 ||
 		!holidays.IsHoliday(choros.HU, time.Date(2026, 12, 24, 0, 0, 0, 0, time.UTC)) ||
 		!holidays.IsHoliday(choros.HU, time.Date(2026, 8, 20, 0, 0, 0, 0, time.UTC)) {
 		t.Fatalf("HU 2026 check failed: len=%d", len(got))

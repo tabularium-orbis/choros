@@ -62,8 +62,16 @@ type calendar struct {
 }
 
 type calendarYear struct {
-	Year     int       `json:"year"`
-	Holidays []holiday `json:"holidays"`
+	Year           int             `json:"year"`
+	Holidays       []holiday       `json:"holidays"`
+	MakeupWorkdays []makeupWorkday `json:"makeup_workdays,omitempty"`
+}
+
+type makeupWorkday struct {
+	Date   string          `json:"date"`
+	Status holidays.Status `json:"status"`
+	Note   string          `json:"note,omitempty"`
+	Source string          `json:"source"`
 }
 
 type holiday struct {
@@ -119,6 +127,14 @@ func calendars() []calendar {
 					Observed:    h.Observed,
 					Note:        h.Note,
 					Source:      h.Source,
+				})
+			}
+			for _, m := range c.MakeupWorkdays(year) {
+				y.MakeupWorkdays = append(y.MakeupWorkdays, makeupWorkday{
+					Date:   m.Date.Format(time.DateOnly),
+					Status: m.Status,
+					Note:   m.Note,
+					Source: m.Source,
 				})
 			}
 			cal.Years = append(cal.Years, y)
