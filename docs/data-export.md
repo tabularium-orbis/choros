@@ -239,4 +239,4 @@ Run this from the repository root:
 go run ./internal/export -version v1.20261228.1 -out dist
 ```
 
-The version is only a label for the current checkout. The [release workflow](../.github/workflows/release-data.yml) runs the same command on the release tag.
+The version is only a label for the current checkout. The [release workflow](../.github/workflows/release-data.yml) runs the same command on the release tag and, when `CHOROS_DISPATCH_TOKEN` is configured, notifies downstream consumer repositories (`choros-rs` and `choros-py`) via `repository_dispatch` (`choros-data-released`).
