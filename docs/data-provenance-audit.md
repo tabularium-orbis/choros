@@ -19,6 +19,19 @@ SHAs remain the exact snapshot identity.
   Wikidata labels). `-fetch` does not refresh this file, and the counts in this
   audit do not include it.
 
+- Note, 2027-01-01: [PR #124](https://github.com/tabularium-orbis/choros/pull/124)
+  refreshed the standards data. It moved the pins to iso-codes
+  [`5f42254`](https://salsa.debian.org/iso-codes-team/iso-codes/-/commit/5f42254f724fbeb3e67fbd4f6e91db6a437a501f),
+  libphonenumber
+  [`ab26fc9`](https://github.com/google/libphonenumber/commit/ab26fc93529a2ed465456ea565f01aeeeca11bb4)
+  and tz
+  [`af495e4`](https://github.com/eggert/tz/commit/af495e48290864b007f84a9bda25376dd1e5b906).
+  None of these commits is a tagged release, so the manifest has no release
+  anchor for them. The CLDR pin is unchanged. The only snapshot whose contents
+  changed is the IANA language-subtag registry, now `File-Date: 2026-12-29`.
+
+The findings below describe the snapshots reviewed on 2026-12-21.
+
 - CLDR identifies itself as version 49.0.0, matching the latest published
   [CLDR release](https://cldr.unicode.org/index/downloads).
 - libphonenumber is pinned to commit
