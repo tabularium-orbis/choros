@@ -7,7 +7,9 @@ This project uses CalVer tags (`v1.YYYYMMDD.N`).
 
 ### Added
 - Saudi Arabia (`SA`) private and non-profit sector holidays for 2026–2027 under Article 24 of the Labor Law implementing regulations. Eid al-Adha 2027 is marked `Calculated` pending official moon sighting.
-- The holiday catalog now covers 55 countries.
+- Philippines (`PH`) nationwide regular and special non-working holidays for 2026–2027 under Proclamations 1006, 1189, 1264, and 1427. The 2027 Eid dates are `Provisional` estimates. Local holidays are excluded.
+- Thailand (`TH`) national and government holidays for 2026–2027, including Bank of Thailand substitute dates and provisional 2027 government-only dates.
+- The holiday catalog now covers 57 countries.
 
 ## [v1.20261231.4] - 2026-12-31
 

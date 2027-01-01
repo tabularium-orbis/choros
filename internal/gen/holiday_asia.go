@@ -512,3 +512,127 @@ func saudiArabia(year int) []event {
 	add(fmt.Sprintf("%d-09-23", year), 1, "اليوم الوطني", "Confirmed")
 	return out
 }
+
+// Philippines national and special non-working holidays for 2026–2027 under
+// Proclamations 1006, 1189, 1264, and 1427. Local holidays are excluded.
+func philippines(year int) []event {
+	const philippinesEidEstimateNote = "Estimated date, matching the 2027 calendars of Singapore and Indonesia; the official date awaits a proclamation after moon sighting."
+	switch year {
+	case 2026:
+		return []event{
+			{date: "2026-01-01", kind: "National", name: "New Year's Day", note: "", source: "PH-1006", observed: false, status: "Confirmed"},
+			{date: "2026-02-17", kind: "National", name: "Chinese New Year", note: "", source: "PH-1006", observed: false, status: "Confirmed"},
+			{date: "2026-03-20", kind: "National", name: "Eid'l Fitr", note: "", source: "PH-1189", observed: false, status: "Confirmed"},
+			{date: "2026-04-02", kind: "National", name: "Maundy Thursday", note: "", source: "PH-1006", observed: false, status: "Confirmed"},
+			{date: "2026-04-03", kind: "National", name: "Good Friday", note: "", source: "PH-1006", observed: false, status: "Confirmed"},
+			{date: "2026-04-04", kind: "National", name: "Black Saturday", note: "", source: "PH-1006", observed: false, status: "Confirmed"},
+			{date: "2026-04-09", kind: "National", name: "Araw ng Kagitingan", note: "", source: "PH-1006", observed: false, status: "Confirmed"},
+			{date: "2026-05-01", kind: "National", name: "Labor Day", note: "", source: "PH-1006", observed: false, status: "Confirmed"},
+			{date: "2026-05-27", kind: "National", name: "Eid'l Adha", note: "", source: "PH-1264", observed: false, status: "Confirmed"},
+			{date: "2026-06-12", kind: "National", name: "Independence Day", note: "", source: "PH-1006", observed: false, status: "Confirmed"},
+			{date: "2026-08-21", kind: "National", name: "Ninoy Aquino Day", note: "", source: "PH-1006", observed: false, status: "Confirmed"},
+			{date: "2026-08-31", kind: "National", name: "National Heroes Day", note: "", source: "PH-1006", observed: false, status: "Confirmed"},
+			{date: "2026-11-01", kind: "National", name: "All Saints' Day", note: "", source: "PH-1006", observed: false, status: "Confirmed"},
+			{date: "2026-11-02", kind: "National", name: "All Souls' Day", note: "", source: "PH-1006", observed: false, status: "Confirmed"},
+			{date: "2026-11-30", kind: "National", name: "Bonifacio Day", note: "", source: "PH-1006", observed: false, status: "Confirmed"},
+			{date: "2026-12-08", kind: "National", name: "Feast of the Immaculate Conception of Mary", note: "", source: "PH-1006", observed: false, status: "Confirmed"},
+			{date: "2026-12-24", kind: "National", name: "Christmas Eve", note: "", source: "PH-1006", observed: false, status: "Confirmed"},
+			{date: "2026-12-25", kind: "National", name: "Christmas Day", note: "", source: "PH-1006", observed: false, status: "Confirmed"},
+			{date: "2026-12-30", kind: "National", name: "Rizal Day", note: "", source: "PH-1006", observed: false, status: "Confirmed"},
+			{date: "2026-12-31", kind: "National", name: "Last Day of the Year", note: "", source: "PH-1006", observed: false, status: "Confirmed"},
+		}
+	case 2027:
+		return []event{
+			{date: "2027-01-01", kind: "National", name: "New Year's Day", note: "", source: "PH-1427", observed: false, status: "Confirmed"},
+			{date: "2027-02-06", kind: "National", name: "Chinese New Year", note: "", source: "PH-1427", observed: false, status: "Confirmed"},
+			{date: "2027-03-10", kind: "National", name: "Eid'l Fitr", note: philippinesEidEstimateNote, source: "PH-1427", observed: false, status: "Provisional"},
+			{date: "2027-03-25", kind: "National", name: "Maundy Thursday", note: "", source: "PH-1427", observed: false, status: "Confirmed"},
+			{date: "2027-03-26", kind: "National", name: "Good Friday", note: "", source: "PH-1427", observed: false, status: "Confirmed"},
+			{date: "2027-03-27", kind: "National", name: "Black Saturday", note: "", source: "PH-1427", observed: false, status: "Confirmed"},
+			{date: "2027-04-09", kind: "National", name: "Araw ng Kagitingan", note: "", source: "PH-1427", observed: false, status: "Confirmed"},
+			{date: "2027-05-01", kind: "National", name: "Labor Day", note: "", source: "PH-1427", observed: false, status: "Confirmed"},
+			{date: "2027-05-17", kind: "National", name: "Eid'l Adha", note: philippinesEidEstimateNote, source: "PH-1427", observed: false, status: "Provisional"},
+			{date: "2027-06-12", kind: "National", name: "Independence Day", note: "", source: "PH-1427", observed: false, status: "Confirmed"},
+			{date: "2027-08-21", kind: "National", name: "Ninoy Aquino Day", note: "", source: "PH-1427", observed: false, status: "Confirmed"},
+			{date: "2027-08-30", kind: "National", name: "National Heroes Day", note: "", source: "PH-1427", observed: false, status: "Confirmed"},
+			{date: "2027-11-01", kind: "National", name: "All Saints' Day", note: "", source: "PH-1427", observed: false, status: "Confirmed"},
+			{date: "2027-11-02", kind: "National", name: "All Souls' Day", note: "", source: "PH-1427", observed: false, status: "Confirmed"},
+			{date: "2027-11-30", kind: "National", name: "Bonifacio Day", note: "", source: "PH-1427", observed: false, status: "Confirmed"},
+			{date: "2027-12-08", kind: "National", name: "Feast of the Immaculate Conception of Mary", note: "", source: "PH-1427", observed: false, status: "Confirmed"},
+			{date: "2027-12-24", kind: "National", name: "Christmas Eve", note: "", source: "PH-1427", observed: false, status: "Confirmed"},
+			{date: "2027-12-25", kind: "National", name: "Christmas Day", note: "", source: "PH-1427", observed: false, status: "Confirmed"},
+			{date: "2027-12-30", kind: "National", name: "Rizal Day", note: "", source: "PH-1427", observed: false, status: "Confirmed"},
+			{date: "2027-12-31", kind: "National", name: "Last Day of the Year", note: "", source: "PH-1427", observed: false, status: "Confirmed"},
+		}
+	default:
+		return nil
+	}
+}
+
+// Thailand national and government-only holidays for 2026–2027 from Bank of
+// Thailand notices and cited government schedules. Regional holidays are excluded.
+func thailand(year int) []event {
+	const (
+		thailandGovernmentNote = "Government offices only; banks and most private businesses open."
+		thailandLaborNote      = "Banks and private employers; not a government holiday."
+	)
+	switch year {
+	case 2026:
+		return []event{
+			{date: "2026-01-01", kind: "National", name: "วันขึ้นปีใหม่", note: "", source: "TH-BOT-2026", observed: false, status: "Confirmed"},
+			{date: "2026-01-02", kind: "National", name: "วันหยุดราชการเพิ่มเป็นกรณีพิเศษ", note: "", source: "TH-BOT-2026", observed: false, status: "Confirmed"},
+			{date: "2026-03-03", kind: "National", name: "วันมาฆบูชา", note: "", source: "TH-BOT-2026", observed: false, status: "Confirmed"},
+			{date: "2026-04-06", kind: "National", name: "วันพระบาทสมเด็จพระพุทธยอดฟ้าจุฬาโลกมหาราช และวันที่ระลึกมหาจักรีบรมราชวงศ์", note: "", source: "TH-BOT-2026", observed: false, status: "Confirmed"},
+			{date: "2026-04-13", kind: "National", name: "วันสงกรานต์", note: "", source: "TH-BOT-2026", observed: false, status: "Confirmed"},
+			{date: "2026-04-14", kind: "National", name: "วันสงกรานต์", note: "", source: "TH-BOT-2026", observed: false, status: "Confirmed"},
+			{date: "2026-04-15", kind: "National", name: "วันสงกรานต์", note: "", source: "TH-BOT-2026", observed: false, status: "Confirmed"},
+			{date: "2026-05-01", kind: "National", name: "วันแรงงานแห่งชาติ", note: thailandLaborNote, source: "TH-BOT-2026", observed: false, status: "Confirmed"},
+			{date: "2026-05-04", kind: "National", name: "วันฉัตรมงคล", note: "", source: "TH-BOT-2026", observed: false, status: "Confirmed"},
+			{date: "2026-05-13", kind: "Government", name: "วันพระราชพิธีพืชมงคลจรดพระนังคัลแรกนาขวัญ", note: thailandGovernmentNote, source: "TH-PLOUGH-2026", observed: false, status: "Confirmed"},
+			{date: "2026-05-31", kind: "National", name: "วันวิสาขบูชา", note: "", source: "TH-BOT-2026", observed: false, status: "Confirmed"},
+			{date: "2026-06-01", kind: "National", name: "วันหยุดชดเชยวันวิสาขบูชา", note: "", source: "TH-BOT-2026", observed: true, status: "Confirmed"},
+			{date: "2026-06-03", kind: "National", name: "วันเฉลิมพระชนมพรรษาสมเด็จพระนางเจ้าสุทิดา พัชรสุธาพิมลลักษณ พระบรมราชินี", note: "", source: "TH-BOT-2026", observed: false, status: "Confirmed"},
+			{date: "2026-07-28", kind: "National", name: "วันเฉลิมพระชนมพรรษาพระบาทสมเด็จพระเจ้าอยู่หัว", note: "", source: "TH-BOT-2026", observed: false, status: "Confirmed"},
+			{date: "2026-07-29", kind: "National", name: "วันอาสาฬหบูชา", note: "", source: "TH-BOT-2026", observed: false, status: "Confirmed"},
+			{date: "2026-07-30", kind: "Government", name: "วันเข้าพรรษา", note: thailandGovernmentNote, source: "TH-MFA-2026", observed: false, status: "Confirmed"},
+			{date: "2026-08-12", kind: "National", name: "วันคล้ายวันพระราชสมภพสมเด็จพระนางเจ้าสิริกิติ์ พระบรมราชินีนาถ พระบรมราชชนนีพันปีหลวง และวันแม่แห่งชาติ", note: "", source: "TH-BOT-2026", observed: false, status: "Confirmed"},
+			{date: "2026-10-13", kind: "National", name: "วันนวมินทรมหาราช", note: "", source: "TH-BOT-2026", observed: false, status: "Confirmed"},
+			{date: "2026-10-23", kind: "National", name: "วันปิยมหาราช", note: "", source: "TH-BOT-2026", observed: false, status: "Confirmed"},
+			{date: "2026-12-05", kind: "National", name: "วันคล้ายวันพระบรมราชสมภพพระบาทสมเด็จพระบรมชนกาธิเบศร มหาภูมิพลอดุลยเดชมหาราช บรมนาถบพิตร วันชาติ และวันพ่อแห่งชาติ", note: "", source: "TH-BOT-2026", observed: false, status: "Confirmed"},
+			{date: "2026-12-07", kind: "National", name: "วันหยุดชดเชยวันคล้ายวันพระบรมราชสมภพพระบาทสมเด็จพระบรมชนกาธิเบศร มหาภูมิพลอดุลยเดชมหาราช บรมนาถบพิตร วันชาติ และวันพ่อแห่งชาติ", note: "", source: "TH-BOT-2026", observed: true, status: "Confirmed"},
+			{date: "2026-12-10", kind: "National", name: "วันรัฐธรรมนูญ", note: "", source: "TH-BOT-2026", observed: false, status: "Confirmed"},
+			{date: "2026-12-16", kind: "National", name: "วันหยุดราชการกรณีพิเศษ เนื่องในพระราชพิธีถวายพระเพลิงพระบรมศพ", note: "", source: "TH-BOT-CREM", observed: false, status: "Confirmed"},
+			{date: "2026-12-31", kind: "National", name: "วันสิ้นปี", note: "", source: "TH-BOT-2026", observed: false, status: "Confirmed"},
+		}
+	case 2027:
+		return []event{
+			{date: "2027-01-01", kind: "National", name: "วันขึ้นปีใหม่", note: "", source: "TH-BOT-2027", observed: false, status: "Confirmed"},
+			{date: "2027-02-21", kind: "National", name: "วันมาฆบูชา", note: "", source: "TH-BOT-2027", observed: false, status: "Confirmed"},
+			{date: "2027-02-22", kind: "National", name: "วันหยุดชดเชยวันมาฆบูชา", note: "", source: "TH-BOT-2027", observed: true, status: "Confirmed"},
+			{date: "2027-04-06", kind: "National", name: "วันพระบาทสมเด็จพระพุทธยอดฟ้าจุฬาโลกมหาราช และวันที่ระลึกมหาจักรีบรมราชวงศ์", note: "", source: "TH-BOT-2027", observed: false, status: "Confirmed"},
+			{date: "2027-04-13", kind: "National", name: "วันสงกรานต์", note: "", source: "TH-BOT-2027", observed: false, status: "Confirmed"},
+			{date: "2027-04-14", kind: "National", name: "วันสงกรานต์", note: "", source: "TH-BOT-2027", observed: false, status: "Confirmed"},
+			{date: "2027-04-15", kind: "National", name: "วันสงกรานต์", note: "", source: "TH-BOT-2027", observed: false, status: "Confirmed"},
+			{date: "2027-05-01", kind: "National", name: "วันแรงงานแห่งชาติ", note: thailandLaborNote, source: "TH-BOT-2027", observed: false, status: "Confirmed"},
+			{date: "2027-05-03", kind: "Bank", name: "วันหยุดชดเชยวันแรงงานแห่งชาติ", note: "Substitute for banks, and for private employees whose weekly rest day is Saturday; not a government holiday.", source: "TH-BOT-2027", observed: true, status: "Confirmed"},
+			{date: "2027-05-04", kind: "National", name: "วันฉัตรมงคล", note: "", source: "TH-BOT-2027", observed: false, status: "Confirmed"},
+			{date: "2027-05-10", kind: "Government", name: "วันพระราชพิธีพืชมงคลจรดพระนังคัลแรกนาขวัญ", note: "Government offices only; date awaits official confirmation.", source: "TH-TAT-2027", observed: false, status: "Provisional"},
+			{date: "2027-05-20", kind: "National", name: "วันวิสาขบูชา", note: "", source: "TH-BOT-2027", observed: false, status: "Confirmed"},
+			{date: "2027-06-03", kind: "National", name: "วันเฉลิมพระชนมพรรษาสมเด็จพระนางเจ้าสุทิดา พัชรสุธาพิมลลักษณ พระบรมราชินี", note: "", source: "TH-BOT-2027", observed: false, status: "Confirmed"},
+			{date: "2027-07-18", kind: "National", name: "วันอาสาฬหบูชา", note: "", source: "TH-BOT-2027", observed: false, status: "Confirmed"},
+			{date: "2027-07-19", kind: "Government", name: "วันเข้าพรรษา", note: "Government offices; awaits official confirmation. Banks close on this date for the Asalha Bucha substitute (confirmed).", source: "TH-TAT-2027", observed: false, status: "Provisional"},
+			{date: "2027-07-20", kind: "Government", name: "วันหยุดชดเชยวันอาสาฬหบูชา", note: "Government offices only; awaits official confirmation. Banks observe the substitute on July 19.", source: "TH-TAT-2027", observed: true, status: "Provisional"},
+			{date: "2027-07-28", kind: "National", name: "วันเฉลิมพระชนมพรรษาพระบาทสมเด็จพระเจ้าอยู่หัว", note: "", source: "TH-BOT-2027", observed: false, status: "Confirmed"},
+			{date: "2027-08-12", kind: "National", name: "วันคล้ายวันพระราชสมภพสมเด็จพระนางเจ้าสิริกิติ์ พระบรมราชินีนาถ พระบรมราชชนนีพันปีหลวง และวันแม่แห่งชาติ", note: "", source: "TH-BOT-2027", observed: false, status: "Confirmed"},
+			{date: "2027-10-13", kind: "National", name: "วันนวมินทรมหาราช", note: "", source: "TH-BOT-2027", observed: false, status: "Confirmed"},
+			{date: "2027-10-23", kind: "National", name: "วันปิยมหาราช", note: "", source: "TH-BOT-2027", observed: false, status: "Confirmed"},
+			{date: "2027-10-25", kind: "National", name: "วันหยุดชดเชยวันปิยมหาราช", note: "", source: "TH-BOT-2027", observed: true, status: "Confirmed"},
+			{date: "2027-12-05", kind: "National", name: "วันคล้ายวันพระบรมราชสมภพพระบาทสมเด็จพระบรมชนกาธิเบศร มหาภูมิพลอดุลยเดชมหาราช บรมนาถบพิตร วันชาติ และวันพ่อแห่งชาติ", note: "", source: "TH-BOT-2027", observed: false, status: "Confirmed"},
+			{date: "2027-12-06", kind: "National", name: "วันหยุดชดเชยวันคล้ายวันพระบรมราชสมภพพระบาทสมเด็จพระบรมชนกาธิเบศร มหาภูมิพลอดุลยเดชมหาราช บรมนาถบพิตร วันชาติ และวันพ่อแห่งชาติ", note: "", source: "TH-BOT-2027", observed: true, status: "Confirmed"},
+			{date: "2027-12-10", kind: "National", name: "วันรัฐธรรมนูญ", note: "", source: "TH-BOT-2027", observed: false, status: "Confirmed"},
+			{date: "2027-12-31", kind: "National", name: "วันสิ้นปี", note: "", source: "TH-BOT-2027", observed: false, status: "Confirmed"},
+		}
+	default:
+		return nil
+	}
+}
