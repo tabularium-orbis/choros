@@ -12,6 +12,19 @@ const (
 	reviewedEndYear   = 2030
 )
 
+const (
+	ph1006   = "PH-1006"
+	ph1189   = "PH-1189"
+	ph1264   = "PH-1264"
+	ph1427   = "PH-1427"
+	thBot26  = "TH-BOT-2026"
+	thBot27  = "TH-BOT-2027"
+	thCrem   = "TH-BOT-CREM"
+	thMFA26  = "TH-MFA-2026"
+	thPlough = "TH-PLOUGH-2026"
+	thTAT27  = "TH-TAT-2027"
+)
+
 type reviewedCountrySpec struct {
 	country string
 	build   func(year int) []event
@@ -33,8 +46,8 @@ var reviewedCountries = []reviewedCountrySpec{
 	{"GR", greece}, {"HR", croatia}, {"HU", hungary}, {"IE", ireland},
 	{"ID", indonesia}, {"IN", india}, {"IR", iran}, {"IT", italy}, {"KR", korea}, {"LT", lithuania}, {"LU", luxembourg}, {"LV", latvia},
 	{"MT", malta}, {"MX", mexico}, {"NL", netherlands}, {"NO", norway},
-	{"NZ", newZealand}, {"PL", poland}, {"PT", portugal}, {"PY", paraguay}, {"RO", romania}, {"RU", russia}, {"SA", saudiArabia},
-	{"SE", sweden}, {"SI", slovenia}, {"SK", slovakia}, {"TR", turkey}, {"TW", taiwan}, {"UY", uruguay}, {"ZA", southAfrica},
+	{"NZ", newZealand}, {"PH", philippines}, {"PL", poland}, {"PT", portugal}, {"PY", paraguay}, {"RO", romania}, {"RU", russia}, {"SA", saudiArabia},
+	{"SE", sweden}, {"SI", slovenia}, {"SK", slovakia}, {"TH", thailand}, {"TR", turkey}, {"TW", taiwan}, {"UY", uruguay}, {"ZA", southAfrica},
 }
 
 // These sources are reviewed legislation and annual publications. They are
@@ -74,6 +87,16 @@ var reviewedSources = map[string]calendarSource{
 	"RU-2026":  {"RU", "http://government.ru/", "2025-09-24"},
 	"RU-2027":  {"RU", "http://government.ru/", "2026-09-17"},
 	"SA-ART24": {"SA", "https://www.hrsd.gov.sa/knowledge-centre/decisions-and-regulations/regulation-and-procedures/%D8%A7%D9%84%D9%84%D8%A7%D8%A6%D8%AD%D8%A9-%D8%A7%D9%84%D8%AA%D9%86%D9%81%D9%8A%D8%B0%D9%8A%D8%A9-%D9%84%D9%86%D8%B8%D8%A7%D9%85-%D8%A7%D9%84%D8%B9%D9%85%D9%84-%D9%88%D9%85%D9%84%D8%AD%D9%82%D8%A7%D8%AA%D9%87%D8%A7", ""},
+	ph1006:     {"PH", "https://pco.gov.ph/wp-content/uploads/2025/09/20250903-PROC-1006-FRM.pdf.pdf", "2025-09-03"},
+	ph1189:     {"PH", "https://pco.gov.ph/wp-content/uploads/2026/03/20260312-PROC-1189-FRM_.pdf", "2026-03-12"},
+	ph1264:     {"PH", "https://pco.gov.ph/wp-content/uploads/2026/05/20260521-PROC-1264-FRM.pdf", "2026-05-21"},
+	ph1427:     {"PH", "https://omcrs.nia.gov.ph/?q=system%2Ffiles%2Fmc%2F2026_110.pdf", "2026-09-08"},
+	thBot26:    {"TH", "https://www.bot.or.th/content/dam/bot/fipcs/documents/FPG/2568/ThaiPDF/25680162.pdf", "2025-08-15"},
+	thBot27:    {"TH", "https://www.bot.or.th/content/dam/bot/fipcs/documents/FPG/2569/ThaiPDF/25690175.pdf", "2026-08-25"},
+	thCrem:     {"TH", "https://www.bot.or.th/content/dam/bot/fipcs/documents/FPG/2569/ThaiPDF/25690238.pdf", "2026-11-16"},
+	thMFA26:    {"TH", "https://image.mfa.go.th/mfa/0/mkKfL2iULZ/March_2026/March_2026.pdf", ""},
+	thPlough:   {"TH", "https://www.thaigov.go.th/th/news/163361", ""},
+	thTAT27:    {"TH", "https://www.thailandtravel.or.jp/common/pdf/thailand-schedule2027.pdf", ""},
 	"ID-8-24":  {"ID", "https://peraturan.bpk.go.id/Details/276688/keppres-no-8-tahun-2024-hari-hari-libur", "2024-01-29"},
 	"ID-2026":  {"ID", "https://kemenkopmk.go.id/sites/default/files/pengumuman/2025-09/SKB%20Libur%20Nasional%20dan%20Cuti%20Bersama%20Tahun%202026.pdf", "2025-09-19"},
 	"ID-2027":  {"ID", "https://www2.kemenkopmk.go.id/sites/default/files/pengumuman/2026-09/SKB%20Libur%20Nasional%20dan%20Cuti%20Bersama%20Tahun%202027.pdf", "2026-09-15"},
