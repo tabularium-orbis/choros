@@ -125,6 +125,31 @@ func TestResolveGitRefRejectsInvalidResponses(t *testing.T) {
 	}
 }
 
+func TestResolveGitRefAuthorization(t *testing.T) {
+	tests := []struct {
+		name, token, base, want string
+	}{
+		{"github with token", "secret", "https://api.github.com/repos/o/r/commits", "Bearer secret"},
+		{"github without token", "", "https://api.github.com/repos/o/r/commits", ""},
+		{"other host", "secret", "https://salsa.debian.org/api/v4/commits", ""},
+		{"lookalike host", "secret", "https://api.github.com.example.test/commits", ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("GITHUB_TOKEN", tt.token)
+			client := &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+				if got := r.Header.Get("Authorization"); got != tt.want {
+					t.Errorf("Authorization = %q, want %q", got, tt.want)
+				}
+				return response(http.StatusOK, fmt.Sprintf(`{"sha":%q}`, defaultTZRef), r), nil
+			})}
+			if _, err := resolveGitRef(client, tt.base, "main", "sha"); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
 func TestResolveUpstreamRefs(t *testing.T) {
 	refs := []string{defaultISOCodesRef, defaultCLDRRef, defaultLibphonenumberRef, defaultTZRef}
 	paths := []string{

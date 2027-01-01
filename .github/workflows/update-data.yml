@@ -25,6 +25,8 @@ jobs:
           go-version: "1.27"
           check-latest: true
       - name: Fetch upstream snapshots and regenerate
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: go run ./internal/gen -fetch -iso-codes-ref=main -cldr-ref=main -libphonenumber-ref=master -tz-ref=main
       - name: Format and verify
         run: |

@@ -129,10 +129,16 @@ func resolveGitRef(client *http.Client, apiBase, ref, shaField string) (string, 
 		return "", fmt.Errorf("resolve %q: unsupported commit field %q", ref, shaField)
 	}
 	endpoint := strings.TrimSuffix(apiBase, "/") + "/" + url.PathEscape(ref)
-	data, err := fetchPage(client, pageRequest{url: endpoint, header: http.Header{
+	header := http.Header{
 		"Accept":     {"application/json"},
 		"User-Agent": {"choros-data-fetcher"},
-	}})
+	}
+	// Anonymous GitHub API requests share a low hourly limit per IP address,
+	// which hosted CI runners often exhaust.
+	if token := os.Getenv("GITHUB_TOKEN"); token != "" && strings.HasPrefix(endpoint, "https://api.github.com/") {
+		header.Set("Authorization", "Bearer "+token)
+	}
+	data, err := fetchPage(client, pageRequest{url: endpoint, header: header})
 	if err != nil {
 		return "", fmt.Errorf("resolve git ref %q: %w", ref, err)
 	}
