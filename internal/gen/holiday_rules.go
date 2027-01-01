@@ -33,7 +33,7 @@ var reviewedCountries = []reviewedCountrySpec{
 	{"GR", greece}, {"HR", croatia}, {"HU", hungary}, {"IE", ireland},
 	{"ID", indonesia}, {"IN", india}, {"IR", iran}, {"IT", italy}, {"KR", korea}, {"LT", lithuania}, {"LU", luxembourg}, {"LV", latvia},
 	{"MT", malta}, {"MX", mexico}, {"NL", netherlands}, {"NO", norway},
-	{"NZ", newZealand}, {"PL", poland}, {"PT", portugal}, {"PY", paraguay}, {"RO", romania}, {"RU", russia},
+	{"NZ", newZealand}, {"PL", poland}, {"PT", portugal}, {"PY", paraguay}, {"RO", romania}, {"RU", russia}, {"SA", saudiArabia},
 	{"SE", sweden}, {"SI", slovenia}, {"SK", slovakia}, {"TR", turkey}, {"TW", taiwan}, {"UY", uruguay}, {"ZA", southAfrica},
 }
 
@@ -73,6 +73,7 @@ var reviewedSources = map[string]calendarSource{
 	"RU-112":   {"RU", "https://www.consultant.ru/document/cons_doc_LAW_34683/", ""},
 	"RU-2026":  {"RU", "http://government.ru/", "2025-09-24"},
 	"RU-2027":  {"RU", "http://government.ru/", "2026-09-17"},
+	"SA-ART24": {"SA", "https://www.hrsd.gov.sa/knowledge-centre/decisions-and-regulations/regulation-and-procedures/%D8%A7%D9%84%D9%84%D8%A7%D8%A6%D8%AD%D8%A9-%D8%A7%D9%84%D8%AA%D9%86%D9%81%D9%8A%D8%B0%D9%8A%D8%A9-%D9%84%D9%86%D8%B8%D8%A7%D9%85-%D8%A7%D9%84%D8%B9%D9%85%D9%84-%D9%88%D9%85%D9%84%D8%AD%D9%82%D8%A7%D8%AA%D9%87%D8%A7", ""},
 	"ID-8-24":  {"ID", "https://peraturan.bpk.go.id/Details/276688/keppres-no-8-tahun-2024-hari-hari-libur", "2024-01-29"},
 	"ID-2026":  {"ID", "https://kemenkopmk.go.id/sites/default/files/pengumuman/2025-09/SKB%20Libur%20Nasional%20dan%20Cuti%20Bersama%20Tahun%202026.pdf", "2025-09-19"},
 	"ID-2027":  {"ID", "https://www2.kemenkopmk.go.id/sites/default/files/pengumuman/2026-09/SKB%20Libur%20Nasional%20dan%20Cuti%20Bersama%20Tahun%202027.pdf", "2026-09-15"},

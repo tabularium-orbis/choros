@@ -463,3 +463,52 @@ func iran(year int) []event {
 		return nil
 	}
 }
+
+// Saudi Arabia's private and non-profit sector holidays are fixed by Article 24
+// of the Labor Law implementing regulations. Eid al-Fitr leave starts the day
+// after Ramadan 29 in the Umm al-Qura calendar, whatever the moon sighting.
+// Eid al-Adha leave starts on Arafat Day, which is announced after a sighting,
+// so its 2027 dates are Calculated.
+func saudiArabia(year int) []event {
+	const (
+		restNote  = "If this is a worker's weekly rest day, equivalent time off is due before or after the holiday."
+		lunarNote = "Provisional date from the Umm al-Qura calendar; subject to official moon sighting."
+	)
+	var fitr, adha string
+	adhaStatus := "Confirmed"
+	switch year {
+	case 2026:
+		fitr, adha = "2026-03-19", "2026-05-26"
+	case 2027:
+		fitr, adha, adhaStatus = "2027-03-09", "2027-05-15", "Calculated"
+	default:
+		return nil
+	}
+	var out []event
+	add := func(start string, days int, name, status string) {
+		first, _ := time.Parse(time.DateOnly, start)
+		for i := range days {
+			date := first.AddDate(0, 0, i)
+			var notes []string
+			if status == "Calculated" {
+				notes = append(notes, lunarNote)
+			}
+			if wd := date.Weekday(); wd == time.Friday || wd == time.Saturday {
+				notes = append(notes, restNote)
+			}
+			out = append(out, event{
+				date:   date.Format(time.DateOnly),
+				kind:   "National",
+				name:   name,
+				note:   strings.Join(notes, " "),
+				source: "SA-ART24",
+				status: status,
+			})
+		}
+	}
+	add(fmt.Sprintf("%d-02-22", year), 1, "يوم التأسيس", "Confirmed")
+	add(fitr, 4, "إجازة عيد الفطر", "Confirmed")
+	add(adha, 4, "إجازة عيد الأضحى", adhaStatus)
+	add(fmt.Sprintf("%d-09-23", year), 1, "اليوم الوطني", "Confirmed")
+	return out
+}
