@@ -5,6 +5,10 @@ This project uses CalVer tags (`v1.YYYYMMDD.N`).
 
 ## [Unreleased]
 
+### Added
+- Saudi Arabia (`SA`) private and non-profit sector holidays for 2026–2027 under Article 24 of the Labor Law implementing regulations. Eid al-Adha 2027 is marked `Calculated` pending official moon sighting.
+- The holiday catalog now covers 55 countries.
+
 ## [v1.20261231.4] - 2026-12-31
 
 ### Added
