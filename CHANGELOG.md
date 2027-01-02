@@ -5,6 +5,9 @@ This project uses CalVer tags (`v1.YYYYMMDD.N`).
 
 ## [Unreleased]
 
+### Fixed
+- `US`, `GB`, `GB-*` and `NZ` calendars now list a holiday's own date when it falls on a weekend, as well as its substitute day. `IsHoliday` returned false for Christmas Day 2027 and New Year's Day 2028 in these calendars. The added dates are `Calculated` and not `Observed`. Business-day results do not change, but `Holidays`, `Between` and `NextHoliday` now include these dates.
+
 ## [v1.20270101.0] - 2027-01-01
 
 ### Added

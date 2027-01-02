@@ -89,7 +89,7 @@ var feedCalendars = []feedCalendarSpec{
 		}
 		return out, nil
 	}},
-	{country: "US", manifestSource: "OPM", parse: func(data map[string][]byte) ([]event, error) { return parseOPM(data["OPM"]) }},
+	{country: "US", manifestSource: "OPM", parse: func(data map[string][]byte) ([]event, error) { return parseOPM(data["OPM"]) }, expand: expandUnitedStates},
 }
 
 // Singapore publishes the original and observed dates as separate records.
@@ -186,6 +186,18 @@ func parseFrance(data []byte) ([]event, error) {
 		out = append(out, event{date: date, kind: "National", name: name, source: "DINUM"})
 	}
 	return out, nil
+}
+
+// britainFixedDates maps GOV.UK title prefixes to the dates of the holidays
+// that can have a substitute day.
+var britainFixedDates = map[string]string{
+	"New Year’s Day":      "01-01",
+	"2nd January":         "01-02",
+	"St Patrick’s Day":    "03-17",
+	"Battle of the Boyne": "07-12",
+	"St Andrew’s Day":     "11-30",
+	"Christmas Day":       "12-25",
+	"Boxing Day":          "12-26",
 }
 
 var divisions = map[string][]string{"england-and-wales": {"GB-ENG", "GB-WLS"}, "scotland": {"GB-SCT"}, "northern-ireland": {"GB-NIR"}}
@@ -336,10 +348,61 @@ func parseOPM(data []byte) ([]event, error) {
 	return out, nil
 }
 
-func usEvent(date time.Time, name string) event {
-	fixed := map[string]string{"New Year": "01-01", "Juneteenth": "06-19", "Independence Day": "07-04", "Veterans Day": "11-11", "Christmas Day": "12-25"}
-	e := event{date: date.Format(time.DateOnly), name: name, kind: "Government", source: "OPM"}
+// usFixedDates maps name prefixes to the dates set by 5 U.S.C. 6103(a).
+var usFixedDates = map[string]string{"New Year": "01-01", "Juneteenth": "06-19", "Independence Day": "07-04", "Veterans Day": "11-11", "Christmas Day": "12-25"}
+
+// expandUnitedStates adds the legal date of each holiday that OPM lists only
+// on the weekday observed by federal employees.
+func expandUnitedStates(events []event) []event {
+	return addActualDates(events, usFixedDates, "US-6103", "")
+}
+
+// addActualDates adds the date a holiday falls on for every observed event
+// whose name starts with a key of fixed, unless that date is already listed.
+// The added dates come from a rule, so they are marked as calculated.
+func addActualDates(events []event, fixed map[string]string, source, note string) []event {
+	listed := make(map[string]bool, len(events))
+	for _, e := range events {
+		listed[e.date+e.region] = true
+	}
+	out := slices.Clone(events)
+	for _, e := range events {
+		if !e.observed {
+			continue
+		}
+		date, ok := actualDate(e, fixed)
+		if !ok || listed[date+e.region] {
+			continue
+		}
+		listed[date+e.region] = true
+		out = append(out, event{date: date, region: e.region, kind: e.kind, name: e.name, note: note, source: source, status: "Calculated"})
+	}
+	return out
+}
+
+// actualDate returns the fixed date of an observed holiday. New Year's Day
+// observed on December 31 belongs to the following year.
+func actualDate(e event, fixed map[string]string) (string, bool) {
+	observed, err := time.Parse(time.DateOnly, e.date)
+	if err != nil {
+		return "", false
+	}
 	for prefix, day := range fixed {
+		if !strings.HasPrefix(e.name, prefix) {
+			continue
+		}
+		year := observed.Year()
+		if day == "01-01" && observed.Month() == time.December {
+			year++
+		}
+		return fmt.Sprintf("%d-%s", year, day), true
+	}
+	return "", false
+}
+
+func usEvent(date time.Time, name string) event {
+	e := event{date: date.Format(time.DateOnly), name: name, kind: "Government", source: "OPM"}
+	for prefix, day := range usFixedDates {
 		if strings.HasPrefix(name, prefix) {
 			e.observed = date.Format("01-02") != day
 		}
@@ -809,8 +872,11 @@ func refreshCalendar(path, country string, events []event) ([]byte, error) {
 	return data, nil
 }
 
-// A UK-wide bank holiday must occur in all three published divisions.
+// expandBritain adds the weekend dates that GOV.UK replaces with a substitute
+// day and assigns the events to areas. A UK-wide bank holiday must occur in all
+// three published divisions.
 func expandBritain(events []event) []event {
+	events = addActualDates(events, britainFixedDates, "GOV.UK", "Bank holiday moved to a substitute day")
 	counts := map[string]int{}
 	for _, e := range events {
 		counts[e.date]++

@@ -202,6 +202,8 @@ var reviewedSources = map[string]calendarSource{
 	"CH-SECO": {"CH", "https://www.seco.admin.ch/dam/de/sd-web/x5LtHPJdNis5/Anhang-Feiertage-Schweiz-Auszug-ArG-ArGV1-5-SECO-SB-2024-DE.pdf", "2024-12-12"},
 	"MT-252":  {"MT", "https://legislation.mt/eli/cap/252/mlt/pdf", ""},
 
+	// Legal dates of the federal holidays that OPM lists only as observed.
+	"US-6103": {"US", "https://www.law.cornell.edu/uscode/text/5/6103", ""},
 	// Federal statutes for the calculated 2027 Brazilian national holidays.
 	"BR-662":   {"BR", "https://www.planalto.gov.br/ccivil_03/leis/l0662.htm", "1949-04-13"},
 	"BR-6802":  {"BR", "https://www.planalto.gov.br/ccivil_03/leis/l6802.htm", "1980-07-01"},
