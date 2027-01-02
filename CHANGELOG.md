@@ -5,6 +5,18 @@ This project uses CalVer tags (`v1.YYYYMMDD.N`).
 
 ## [Unreleased]
 
+## [v1.20270102.1] - 2027-01-02
+
+### Added
+- Denmark (`DK`): Friday after Ascension Day (`Banklukkedag`), Constitution Day (`Grundlovsdag`, June 5 — noted on Whit Monday in 2028), Christmas Eve (`Juleaftensdag`), and New Year's Eve (`Nytårsaftensdag`) for 2026–2030 as `Bank` closures from Danmarks Nationalbank.
+- Sweden (`SE`): Midsummer Eve (`Midsommarafton`), Christmas Eve (`Julafton`), and New Year's Eve (`Nyårsafton`) for 2026–2030 as `Bank` closures under Lag (1930:173) § 2.
+- Japan (`JP`): December 31, January 2, and January 3 (`銀行休業日`) for 2021–2027 as `Bank` closures from the Bank of Japan schedule, preserving existing national substitute holidays (such as `2023-01-02`).
+- Costa Rica (`CR`), Ecuador (`EC`), and Panama (`PA`) national holiday calendars for 2026–2030, bringing the holiday catalog to 60 countries (and 141 subdivisions).
+- `internal/export` `-report` and `-diff` flags for coverage-expiry reporting, provisional-date listing, and schema-v2 holiday export diffs.
+
+### Changed
+- `IsHoliday` now returns true on the added `DK`, `SE`, and `JP` `Bank` closure dates, and business-day functions skip them. Filter by `Type` to keep only `National` holidays.
+
 ## [v1.20270102.0] - 2027-01-02
 
 ### Added
