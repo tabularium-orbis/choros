@@ -61,12 +61,77 @@ func main() {
 	log.SetFlags(0)
 	version := flag.String("version", "", "release tag recorded as the data version, such as v1.20261228.1")
 	out := flag.String("out", "dist", "output directory")
+	report := flag.Bool("report", false, "print holiday coverage-expiry and provisional-date report")
+	diffBefore := flag.String("diff", "", "compare baseline holidays.json or choros-data-*.tar.gz against current build (or -after)")
+	diffAfter := flag.String("after", "", "optional target holidays.json or choros-data-*.tar.gz for -diff")
+	asOfStr := flag.String("as-of", "", "reference date (YYYY-MM-DD) for -report expiry checks (default: today UTC)")
+	expiryMonths := flag.Int("expiry-months", 12, "flag calendars whose coverage ends within this many months")
 	flag.Parse()
+
+	if *report || *diffBefore != "" {
+		if err := runReports(os.Stdout, *report, *diffBefore, *diffAfter, *asOfStr, *expiryMonths); err != nil {
+			log.Fatal(err)
+		}
+		if *version == "" {
+			return
+		}
+	}
+
 	path, err := run(".", *version, *out)
 	if err != nil {
 		log.Fatal(err)
 	}
 	fmt.Println(path)
+}
+
+func runReports(w io.Writer, report bool, diffBefore, diffAfter, asOfStr string, expiryMonths int) error {
+	var current []calendar
+	loadCurrent := func() []calendar {
+		if current == nil {
+			current = calendars()
+		}
+		return current
+	}
+
+	if diffBefore != "" {
+		before, err := loadCalendars(diffBefore)
+		if err != nil {
+			return err
+		}
+		var after []calendar
+		if diffAfter != "" {
+			after, err = loadCalendars(diffAfter)
+			if err != nil {
+				return err
+			}
+		} else {
+			after = loadCurrent()
+		}
+		if _, err := io.WriteString(w, formatHolidayDiff(diffCalendars(before, after))); err != nil {
+			return err
+		}
+	}
+
+	if report {
+		asOf := time.Now().UTC()
+		if asOfStr != "" {
+			parsed, err := time.Parse(time.DateOnly, asOfStr)
+			if err != nil {
+				return fmt.Errorf("export: -as-of %q: %w", asOfStr, err)
+			}
+			asOf = parsed
+		}
+		if diffBefore != "" {
+			if _, err := io.WriteString(w, "\n"); err != nil {
+				return err
+			}
+		}
+		rep := analyzeHolidays(loadCurrent(), asOf, expiryMonths)
+		if _, err := io.WriteString(w, formatHolidayReport(rep)); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // run writes the archive and its checksum file, and returns the archive path.

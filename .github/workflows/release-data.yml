@@ -32,6 +32,7 @@ jobs:
         run: |
           go test ./internal/export
           go run ./internal/export -version "$TAG" -out "$RUNNER_TEMP/export"
+          go run ./internal/export -report >> "$GITHUB_STEP_SUMMARY"
           cd "$RUNNER_TEMP/export"
           sha256sum -c ./*.sha256
       # Without --clobber, gh refuses to replace files that others have pinned.
