@@ -77,7 +77,7 @@ var feedCalendars = []feedCalendarSpec{
 	{country: "FR", manifestSource: "DINUM", parse: func(data map[string][]byte) ([]event, error) { return parseFrance(data["DINUM"]) }},
 	{country: "GB", manifestSource: "GOV.UK", parse: func(data map[string][]byte) ([]event, error) { return parseBritain(data["GOV.UK"]) }, expand: expandBritain},
 	{country: "HK", manifestSource: "HK-1823", parse: func(data map[string][]byte) ([]event, error) { return parseHongKong(data["HK-1823"]) }},
-	{country: "JP", manifestSource: "CAO-JP", parse: func(data map[string][]byte) ([]event, error) { return parseJapan(data["CAO-JP"]) }},
+	{country: "JP", manifestSource: "CAO-JP", parse: func(data map[string][]byte) ([]event, error) { return parseJapan(data["CAO-JP"]) }, expand: expandJapan},
 	{country: "SG", manifestSource: "MOM-2027", parse: func(data map[string][]byte) ([]event, error) {
 		var out []event
 		for _, year := range []string{"2026", "2027"} {
@@ -892,6 +892,36 @@ func expandBritain(events []event) []event {
 			local := e
 			local.region = code
 			out = append(out, local)
+		}
+	}
+	return out
+}
+
+// expandJapan adds Bank of Japan year-end and New Year bank closure days
+// (December 31, January 2, and January 3) for every year in the Cabinet Office
+// feed, skipping dates that already have a national substitute holiday (such as
+// 2023-01-02).
+func expandJapan(events []event) []event {
+	seen := make(map[string]bool, len(events))
+	years := map[string]bool{}
+	for _, e := range events {
+		seen[e.date] = true
+		years[e.date[:4]] = true
+	}
+	out := slices.Clone(events)
+	for _, year := range sortedMapKeys(years) {
+		for _, mmdd := range []string{"01-02", "01-03", "12-31"} {
+			date := year + "-" + mmdd
+			if seen[date] {
+				continue
+			}
+			out = append(out, event{
+				date:   date,
+				kind:   "Bank",
+				name:   "銀行休業日",
+				source: "JP-BOJ",
+				status: "Calculated",
+			})
 		}
 	}
 	return out
