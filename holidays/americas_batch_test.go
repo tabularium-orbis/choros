@@ -76,6 +76,16 @@ func TestCostaRicaEcuadorPanama(t *testing.T) {
 				t.Fatalf("EC %s: expected IsHoliday=true", date)
 			}
 		}
+		// 2028-2030 Nov 2+3 paired shifts:
+		// 2028 (Thu+Fri): stay on Nov 2 & Nov 3;
+		// 2029 (Fri+Sat): Nov 3 moves to Thu Nov 1;
+		// 2030 (Sat+Sun): Nov 2 moves to Fri Nov 1, Nov 3 moves to Mon Nov 4.
+		for _, date := range []string{"2028-11-02", "2028-11-03", "2029-11-01", "2029-11-02", "2030-11-01", "2030-11-04"} {
+			d, _ := time.Parse(time.DateOnly, date)
+			if !cal.IsHoliday(d) {
+				t.Fatalf("EC %s: expected IsHoliday=true", date)
+			}
+		}
 	})
 
 	t.Run("PA", func(t *testing.T) {

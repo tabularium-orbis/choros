@@ -68,7 +68,7 @@ func main() {
 	expiryMonths := flag.Int("expiry-months", 12, "flag calendars whose coverage ends within this many months")
 	flag.Parse()
 
-	if *report || *diffBefore != "" {
+	if *report || *diffBefore != "" || *diffAfter != "" {
 		if err := runReports(os.Stdout, *report, *diffBefore, *diffAfter, *asOfStr, *expiryMonths); err != nil {
 			log.Fatal(err)
 		}
@@ -85,12 +85,16 @@ func main() {
 }
 
 func runReports(w io.Writer, report bool, diffBefore, diffAfter, asOfStr string, expiryMonths int) error {
-	var current []calendar
+	if diffAfter != "" && diffBefore == "" {
+		return fmt.Errorf("export: -after requires -diff")
+	}
+
+	var target []calendar
 	loadCurrent := func() []calendar {
-		if current == nil {
-			current = calendars()
+		if target == nil {
+			target = calendars()
 		}
-		return current
+		return target
 	}
 
 	if diffBefore != "" {
@@ -98,16 +102,15 @@ func runReports(w io.Writer, report bool, diffBefore, diffAfter, asOfStr string,
 		if err != nil {
 			return err
 		}
-		var after []calendar
 		if diffAfter != "" {
-			after, err = loadCalendars(diffAfter)
+			target, err = loadCalendars(diffAfter)
 			if err != nil {
 				return err
 			}
 		} else {
-			after = loadCurrent()
+			target = loadCurrent()
 		}
-		if _, err := io.WriteString(w, formatHolidayDiff(diffCalendars(before, after))); err != nil {
+		if _, err := io.WriteString(w, formatHolidayDiff(diffCalendars(before, target))); err != nil {
 			return err
 		}
 	}

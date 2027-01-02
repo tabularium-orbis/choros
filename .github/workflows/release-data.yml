@@ -32,7 +32,6 @@ jobs:
         run: |
           go test ./internal/export
           go run ./internal/export -version "$TAG" -out "$RUNNER_TEMP/export"
-          go run ./internal/export -report >> "$GITHUB_STEP_SUMMARY"
           cd "$RUNNER_TEMP/export"
           sha256sum -c ./*.sha256
       # Without --clobber, gh refuses to replace files that others have pinned.
@@ -41,6 +40,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: gh release upload "$TAG" "$RUNNER_TEMP"/export/*
+      - name: Publish holiday coverage summary
+        if: success()
+        continue-on-error: true
+        run: go run ./internal/export -report >> "$GITHUB_STEP_SUMMARY"
 
   notify:
     needs: export
