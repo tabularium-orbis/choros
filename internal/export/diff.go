@@ -52,15 +52,18 @@ type calendarSummary struct {
 }
 
 type calendarDiff struct {
-	Code          string
-	AddedYears    []int
-	RemovedYears  []int
-	Added         []holiday
-	Removed       []holiday
-	Changed       []holidayChange
-	AddedMakeup   []makeupWorkday
-	RemovedMakeup []makeupWorkday
-	ChangedMakeup []makeupChange
+	Code           string
+	WeekendBefore  []string
+	WeekendAfter   []string
+	SourcesChanged bool
+	AddedYears     []int
+	RemovedYears   []int
+	Added          []holiday
+	Removed        []holiday
+	Changed        []holidayChange
+	AddedMakeup    []makeupWorkday
+	RemovedMakeup  []makeupWorkday
+	ChangedMakeup  []makeupChange
 }
 
 type holidayChange struct {
@@ -329,7 +332,10 @@ func summarizeCalendar(cal calendar) calendarSummary {
 }
 
 func (c calendarDiff) isEmpty() bool {
-	return len(c.AddedYears) == 0 &&
+	return len(c.WeekendBefore) == 0 &&
+		len(c.WeekendAfter) == 0 &&
+		!c.SourcesChanged &&
+		len(c.AddedYears) == 0 &&
 		len(c.RemovedYears) == 0 &&
 		len(c.Added) == 0 &&
 		len(c.Removed) == 0 &&
@@ -339,9 +345,52 @@ func (c calendarDiff) isEmpty() bool {
 		len(c.ChangedMakeup) == 0
 }
 
+func weekendSet(days []string) map[time.Weekday]bool {
+	set := make(map[time.Weekday]bool, len(days))
+	for _, day := range days {
+		switch strings.ToLower(day) {
+		case "sunday":
+			set[time.Sunday] = true
+		case "monday":
+			set[time.Monday] = true
+		case "tuesday":
+			set[time.Tuesday] = true
+		case "wednesday":
+			set[time.Wednesday] = true
+		case "thursday":
+			set[time.Thursday] = true
+		case "friday":
+			set[time.Friday] = true
+		case "saturday":
+			set[time.Saturday] = true
+		}
+	}
+	return set
+}
+
+func isWeekdayHoliday(date string, wk map[time.Weekday]bool) bool {
+	d, err := time.Parse(time.DateOnly, date)
+	if err != nil {
+		return true
+	}
+	return !wk[d.Weekday()]
+}
+
 func diffSingleCalendar(before, after calendar) (calendarDiff, int) {
 	cd := calendarDiff{Code: after.Code}
 	impacts := 0
+
+	if !slices.Equal(before.Weekend, after.Weekend) {
+		cd.WeekendBefore = slices.Clone(before.Weekend)
+		cd.WeekendAfter = slices.Clone(after.Weekend)
+		impacts++
+	}
+	if !slices.Equal(before.Sources, after.Sources) {
+		cd.SourcesChanged = true
+	}
+
+	bWeekend := weekendSet(before.Weekend)
+	aWeekend := weekendSet(after.Weekend)
 
 	bYears := make(map[int]calendarYear, len(before.Years))
 	for _, y := range before.Years {
@@ -391,18 +440,18 @@ func diffSingleCalendar(before, after calendar) (calendarDiff, int) {
 			switch {
 			case !okB && okA:
 				cd.Added = append(cd.Added, ah)
-				if ah.Type != holidays.Optional {
+				if ah.Type != holidays.Optional && isWeekdayHoliday(date, aWeekend) {
 					impacts++
 				}
 			case okB && !okA:
 				cd.Removed = append(cd.Removed, bh)
-				if bh.Type != holidays.Optional {
+				if bh.Type != holidays.Optional && isWeekdayHoliday(date, bWeekend) {
 					impacts++
 				}
 			default:
 				if fields := diffHolidayFields(bh, ah); len(fields) > 0 {
 					cd.Changed = append(cd.Changed, holidayChange{Date: date, Fields: fields})
-					if (bh.Type != holidays.Optional) != (ah.Type != holidays.Optional) {
+					if (bh.Type != holidays.Optional) != (ah.Type != holidays.Optional) && isWeekdayHoliday(date, aWeekend) {
 						impacts++
 					}
 				}
@@ -521,6 +570,12 @@ func formatHolidayDiff(d holidayDiff) string {
 		b.WriteString("\n### Modified calendars\n\n")
 		for _, c := range d.CalendarChanges {
 			fmt.Fprintf(&b, "#### `%s`\n", c.Code)
+			if len(c.WeekendBefore) > 0 || len(c.WeekendAfter) > 0 {
+				fmt.Fprintf(&b, "- Weekend: %v -> %v\n", c.WeekendBefore, c.WeekendAfter)
+			}
+			if c.SourcesChanged {
+				b.WriteString("- Sources updated\n")
+			}
 			if len(c.AddedYears) > 0 {
 				fmt.Fprintf(&b, "- Added coverage years: %v\n", c.AddedYears)
 			}

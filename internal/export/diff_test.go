@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -172,4 +173,114 @@ func TestLoadCalendarsArchiveAndReportRoundTrip(t *testing.T) {
 	if !strings.Contains(out, "## Holiday coverage report (2027-01-02)") {
 		t.Fatalf("expected coverage report section:\n%s", out)
 	}
+}
+
+func TestDiffEdgeCasesAndFlags(t *testing.T) {
+	before := []calendar{
+		{
+			Code:    "BR",
+			Country: "BR",
+			Weekend: []string{"saturday", "sunday"},
+			Sources: []holidays.Source{{Country: "BR", URL: "https://example.org/v1"}},
+			Years: []calendarYear{
+				{
+					Year: 2026,
+					Holidays: []holiday{
+						// 2026-01-03 is Saturday (weekend) -> removing should not count as a business-day impact.
+						{Date: "2026-01-03", Name: "Sat Holiday", Type: holidays.National, Status: holidays.Confirmed},
+						// 2026-05-01 is Friday (weekday) -> Optional -> Bank counts as 1 impact.
+						{Date: "2026-05-01", Name: "May Day", Type: holidays.Optional, Status: holidays.Confirmed},
+					},
+					MakeupWorkdays: []makeupWorkday{
+						{Date: "2026-05-09", Status: holidays.Provisional, Note: "old"},
+						{Date: "2026-05-16", Status: holidays.Confirmed},
+					},
+				},
+			},
+		},
+	}
+	after := []calendar{
+		{
+			Code:    "BR",
+			Country: "BR",
+			Weekend: []string{"friday", "saturday"},
+			Sources: []holidays.Source{{Country: "BR", URL: "https://example.org/v2"}},
+			Years: []calendarYear{
+				{
+					Year: 2026,
+					Holidays: []holiday{
+						// 2026-05-01 is Friday, which is now a weekend in after -> 0 weekday impact!
+						{Date: "2026-05-01", Name: "May Day", Type: holidays.Bank, Status: holidays.Confirmed},
+					},
+					MakeupWorkdays: []makeupWorkday{
+						{Date: "2026-05-09", Status: holidays.Confirmed, Note: "new"},
+					},
+				},
+			},
+		},
+	}
+
+	diff := diffCalendars(before, after)
+	// +1 for Weekend change, +1 for removed make-up workday 2026-05-16.
+	if diff.BusinessDayImpacts != 2 {
+		t.Fatalf("BusinessDayImpacts = %d, want 2", diff.BusinessDayImpacts)
+	}
+	text := formatHolidayDiff(diff)
+	for _, want := range []string{
+		"Weekend: [saturday sunday] -> [friday saturday]",
+		"Sources updated",
+		"- 2026-01-03 [national, confirmed] Sat Holiday",
+		"~ 2026-05-01 (type: optional -> bank)",
+		"- make-up workday 2026-05-16 [confirmed]",
+		"~ make-up workday 2026-05-09 (status: provisional -> confirmed; note: \"old\" -> \"new\")",
+	} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("diff missing %q:\n%s", want, text)
+		}
+	}
+
+	// -after without -diff must error.
+	var buf bytes.Buffer
+	if err := runReports(&buf, false, "", "after.json", "", 12); err == nil {
+		t.Fatal("expected error when -after is set without -diff")
+	}
+
+	// -diff + -after + -report reports on the -after target, not the current build.
+	dir := t.TempDir()
+	beforeFile := filepath.Join(dir, "before.json")
+	afterFile := filepath.Join(dir, "after.json")
+	bRaw, err := encode(before)
+	if err != nil {
+		t.Fatal(err)
+	}
+	aRaw, err := encode(after)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := writeFile(beforeFile, bRaw); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeFile(afterFile, aRaw); err != nil {
+		t.Fatal(err)
+	}
+	buf.Reset()
+	if err := runReports(&buf, true, beforeFile, afterFile, "2026-06-01", 12); err != nil {
+		t.Fatalf("runReports(-diff -after -report): %v", err)
+	}
+	if !strings.Contains(buf.String(), "Calendars: 1 countries, 0 subdivisions") {
+		t.Fatalf("expected -report to analyze -after target:\n%s", buf.String())
+	}
+
+	// Malformed archive returns an error.
+	badArchive := filepath.Join(dir, "bad.tar.gz")
+	if err := writeFile(badArchive, []byte("not gzip")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := loadCalendars(badArchive); err == nil {
+		t.Fatal("expected error for malformed archive")
+	}
+}
+
+func writeFile(path string, data []byte) error {
+	return os.WriteFile(path, data, 0o644)
 }
