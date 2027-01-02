@@ -20,18 +20,27 @@ func lastWeekday(year int, month time.Month, wd time.Weekday) string {
 
 func denmark(year int) []event {
 	r := rules{year, easterSunday(year), "DK-LOV"}
-	return []event{
+	bank := func(e event) event {
+		e.kind = "Bank"
+		e.source = "DK-NB"
+		return e
+	}
+	return mergeSameDate([]event{
 		r.fixed("01-01", "Nytårsdag"),
 		r.easterDay(-3, "Skærtorsdag"),
 		r.easterDay(-2, "Langfredag"),
 		r.easterDay(0, "Påskedag"),
 		r.easterDay(1, "Anden påskedag"),
 		r.easterDay(39, "Kristi himmelfartsdag"),
+		bank(r.easterDay(40, "Banklukkedag")),
 		r.easterDay(49, "Pinsedag"),
 		r.easterDay(50, "Anden pinsedag"),
+		bank(r.fixed("06-05", "Grundlovsdag")),
+		bank(r.fixed("12-24", "Juleaftensdag")),
 		r.fixed("12-25", "Juledag"),
 		r.fixed("12-26", "Anden juledag"),
-	}
+		bank(r.fixed("12-31", "Nytårsaftensdag")),
+	})
 }
 
 func finland(year int) []event {
@@ -115,6 +124,13 @@ func poland(year int) []event {
 
 func sweden(year int) []event {
 	r := rules{year, easterSunday(year), "SE-SFS"}
+	midsummerSat, _ := time.Parse(time.DateOnly, saturdayFrom(year, time.June, 20))
+	midsummerEve := midsummerSat.AddDate(0, 0, -1).Format(time.DateOnly)
+	bank := func(e event) event {
+		e.kind = "Bank"
+		e.source = "SE-1930"
+		return e
+	}
 	return []event{
 		r.fixed("01-01", "Nyårsdagen"),
 		r.fixed("01-06", "Trettondedag jul"),
@@ -125,10 +141,13 @@ func sweden(year int) []event {
 		r.easterDay(39, "Kristi himmelfärdsdag"),
 		r.easterDay(49, "Pingstdagen"),
 		r.fixed("06-06", "Sveriges nationaldag"),
-		r.on(saturdayFrom(year, time.June, 20), "Midsommardagen"),
+		bank(r.on(midsummerEve, "Midsommarafton")),
+		r.on(midsummerSat.Format(time.DateOnly), "Midsommardagen"),
 		r.on(saturdayFrom(year, time.October, 31), "Alla helgons dag"),
+		bank(r.fixed("12-24", "Julafton")),
 		r.fixed("12-25", "Juldagen"),
 		r.fixed("12-26", "Annandag jul"),
+		bank(r.fixed("12-31", "Nyårsafton")),
 	}
 }
 

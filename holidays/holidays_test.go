@@ -25,8 +25,8 @@ func TestCatalog(t *testing.T) {
 			var previous time.Time
 			for _, h := range list {
 				wantStatus := holidays.Confirmed
-				// GOV.UK and OPM publish only the substitute day.
-				if wd := h.Date.Weekday(); (c == choros.GB || c == choros.US) && (wd == time.Saturday || wd == time.Sunday) {
+				// GOV.UK and OPM publish only the substitute day; JP Bank of Japan closures are calculated.
+				if wd := h.Date.Weekday(); (c == choros.GB || c == choros.US) && (wd == time.Saturday || wd == time.Sunday) || c == choros.JP && h.Type == holidays.Bank {
 					wantStatus = holidays.Calculated
 				}
 				if h.Country != c || h.Date.Year() != year || h.Status != wantStatus || !h.Date.After(previous) || !slices.ContainsFunc(holidays.Sources(c), func(s holidays.Source) bool { return s.URL == h.Source }) {
@@ -267,8 +267,8 @@ func TestSpainCanadaJapan(t *testing.T) {
 		t.Fatalf("JP coverage: %v", jp.Coverage())
 	}
 	jp2026 := jp.Holidays(2026)
-	if len(jp2026) != 18 {
-		t.Fatalf("JP 2026: got %d holidays, want 18", len(jp2026))
+	if len(jp2026) != 21 {
+		t.Fatalf("JP 2026: got %d holidays, want 21 (18 National + 3 Bank)", len(jp2026))
 	}
 	for _, h := range jp2026 {
 		if h.EnglishName() == h.Name {

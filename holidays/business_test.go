@@ -235,11 +235,14 @@ func TestNewStatutoryCountries(t *testing.T) {
 	if len(holidays.ByCountry(choros.PL, 2026)) != 14 {
 		t.Errorf("PL 2026 count = %d, want 14", len(holidays.ByCountry(choros.PL, 2026)))
 	}
-	if len(holidays.ByCountry(choros.DK, 2026)) != 10 {
-		t.Errorf("DK 2026 count = %d, want 10 (Store bededag abolished)", len(holidays.ByCountry(choros.DK, 2026)))
+	if len(holidays.ByCountry(choros.DK, 2026)) != 14 {
+		t.Errorf("DK 2026 count = %d, want 14 (10 statutory + 4 bank closures; Store bededag abolished)", len(holidays.ByCountry(choros.DK, 2026)))
 	}
-	if len(holidays.ByCountry(choros.FI, 2026)) != 13 || len(holidays.ByCountry(choros.SE, 2026)) != 13 {
-		t.Error("expected 13 holidays for FI and SE in 2026")
+	if len(holidays.ByCountry(choros.FI, 2026)) != 13 {
+		t.Errorf("FI 2026 count = %d, want 13", len(holidays.ByCountry(choros.FI, 2026)))
+	}
+	if len(holidays.ByCountry(choros.SE, 2026)) != 16 {
+		t.Errorf("SE 2026 count = %d, want 16 (13 statutory + 3 bank closure eves)", len(holidays.ByCountry(choros.SE, 2026)))
 	}
 	// Ireland S.I. No. 50/2022: St. Brigid's Day is Friday Feb 1 in 2030.
 	if !holidays.IsHoliday(choros.IE, time.Date(2030, 2, 1, 0, 0, 0, 0, time.UTC)) {
