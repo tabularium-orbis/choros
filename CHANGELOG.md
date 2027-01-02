@@ -5,6 +5,8 @@ This project uses CalVer tags (`v1.YYYYMMDD.N`).
 
 ## [Unreleased]
 
+## [v1.20270102.0] - 2027-01-02
+
 ### Added
 - Greece (`GR`): Clean Monday, Good Friday, Holy Saturday and Whit Monday for 2026–2030, marked `Government` because only public services must close.
 - Mexico (`MX`): Maundy Thursday, Good Friday, November 2 and December 12 for 2026–2030, marked `Bank` because only financial institutions must close. Dates for 2026–2027 are `Confirmed` by the yearly CNBV orders and later years are `Calculated`.
