@@ -5,6 +5,8 @@ This project uses CalVer tags (`v1.YYYYMMDD.N`).
 
 ## [Unreleased]
 
+## [v1.20270101.1] - 2027-01-01
+
 ### Added
 - France: 11 regional calendars (`FR-*`) for 2026–2031. Alsace-Moselle adds Good Friday and December 26, and Guadeloupe, Martinique, French Guiana, Réunion, Mayotte, Saint-Barthélemy and Saint-Martin add their abolition of slavery day.
 - New Zealand: calendars for all 17 regions (`NZ-*`) for 2026–2030 with provincial anniversary days. Days observed in only part of a region are `Optional`.
