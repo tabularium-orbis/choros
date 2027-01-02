@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"slices"
 	"time"
 )
 
@@ -395,4 +396,51 @@ func slovakia(year int) []event {
 		)
 	}
 	return mergeSameDate(raw)
+}
+
+// serbia follows Zakon o državnim i drugim praznicima u Republici Srbiji.
+// Under Art. 3a, when a state holiday falls on a Sunday, the first following
+// working day is also non-working (religious holidays do not shift).
+func serbia(year int) []event {
+	r := rules{year, orthodoxEasterSunday(year), "RS-ZDP"}
+	state := []event{
+		r.fixed("01-01", "Nova godina"),
+		r.fixed("01-02", "Nova godina"),
+		r.fixed("02-15", "Sretenje – Dan državnosti Srbije"),
+		r.fixed("02-16", "Sretenje – Dan državnosti Srbije"),
+		r.fixed("05-01", "Praznik rada"),
+		r.fixed("05-02", "Praznik rada"),
+		r.fixed("11-11", "Dan primirja u Prvom svetskom ratu"),
+	}
+	religious := []event{
+		r.fixed("01-07", "Božić"),
+		r.easterDay(-2, "Veliki petak"),
+		r.easterDay(-1, "Velika subota"),
+		r.easterDay(0, "Vaskrs"),
+		r.easterDay(1, "Vaskršnji ponedeljak"),
+	}
+	out := append(slices.Clone(state), religious...)
+	occupied := make(map[string]bool, len(out)+4)
+	for _, e := range out {
+		occupied[e.date] = true
+	}
+	for _, e := range state {
+		d, _ := time.Parse(time.DateOnly, e.date)
+		if d.Weekday() != time.Sunday {
+			continue
+		}
+		for {
+			d = d.AddDate(0, 0, 1)
+			date := d.Format(time.DateOnly)
+			if d.Weekday() != time.Sunday && !occupied[date] {
+				occupied[date] = true
+				sub := e
+				sub.date = date
+				sub.observed = true
+				out = append(out, sub)
+				break
+			}
+		}
+	}
+	return mergeSameDate(out)
 }
