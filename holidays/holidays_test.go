@@ -24,7 +24,12 @@ func TestCatalog(t *testing.T) {
 			}
 			var previous time.Time
 			for _, h := range list {
-				if h.Country != c || h.Date.Year() != year || h.Status != holidays.Confirmed || !h.Date.After(previous) || !slices.ContainsFunc(holidays.Sources(c), func(s holidays.Source) bool { return s.URL == h.Source }) {
+				wantStatus := holidays.Confirmed
+				// GOV.UK and OPM publish only the substitute day.
+				if wd := h.Date.Weekday(); (c == choros.GB || c == choros.US) && (wd == time.Saturday || wd == time.Sunday) {
+					wantStatus = holidays.Calculated
+				}
+				if h.Country != c || h.Date.Year() != year || h.Status != wantStatus || !h.Date.After(previous) || !slices.ContainsFunc(holidays.Sources(c), func(s holidays.Source) bool { return s.URL == h.Source }) {
 					t.Fatalf("invalid entry %+v", h)
 				}
 				if holidays.IsHoliday(c, h.Date) != (h.Type != holidays.Optional) {
@@ -91,12 +96,12 @@ func TestRegionalBankHolidays(t *testing.T) {
 }
 
 func TestObservedAndNext(t *testing.T) {
-	start := time.Date(2027, 12, 24, 12, 0, 0, 0, time.UTC)
+	start := time.Date(2027, 12, 25, 12, 0, 0, 0, time.UTC)
 	h, ok := holidays.NextHoliday(choros.US, start)
 	if !ok || h.Date.Format(time.DateOnly) != "2027-12-31" || !h.Observed || h.Type != holidays.Government {
 		t.Fatal(h)
 	}
-	if next, ok := holidays.NextHoliday(choros.US, h.Date); !ok || next.Date.Format(time.DateOnly) != "2028-01-17" {
+	if next, ok := holidays.NextHoliday(choros.US, h.Date); !ok || next.Date.Format(time.DateOnly) != "2028-01-01" || next.Observed {
 		t.Fatal(next)
 	}
 	if !holidays.IsHoliday(choros.FR, time.Date(2026, 4, 6, 0, 0, 0, 0, time.UTC)) {
@@ -388,7 +393,7 @@ func TestAdditionalStatutoryCountries(t *testing.T) {
 		choros.IT: 13,
 		choros.MX: 7, // 8 in 2030
 		choros.NL: 11,
-		choros.NZ: 11,
+		choros.NZ: 11, // plus weekend dates in 2026–2028
 	}
 	for country, baseCount := range wantCounts {
 		cal := holidays.ForCountry(country)
@@ -399,6 +404,9 @@ func TestAdditionalStatutoryCountries(t *testing.T) {
 			want := baseCount
 			if country == choros.MX && year == 2030 {
 				want = 8
+			}
+			if country == choros.NZ {
+				want += map[int]int{2026: 2, 2027: 5, 2028: 3}[year]
 			}
 			list := cal.Holidays(year)
 			if len(list) != want {

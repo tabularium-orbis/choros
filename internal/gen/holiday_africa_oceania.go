@@ -49,7 +49,9 @@ var nzMatarikiDates = map[int]string{
 }
 
 // New Zealand national public holidays (Holidays Act 2003 + Matariki Act 2022)
-// for a Monday–Friday schedule (Mondayised/Tuesdayised weekend dates).
+// with both the weekend date of a holiday and its Mondayised/Tuesdayised date.
+// People who would otherwise work on the weekend date observe it on that date,
+// and the shop trading restrictions of December 25 and April 25 do not move.
 func newZealand(year int) []event {
 	easter := easterSunday(year)
 	ev := func(date, name, src, status string, observed bool) event {
@@ -76,7 +78,24 @@ func newZealand(year int) []event {
 		ev(xmas, "Christmas Day", "NZ-HA", "Calculated", xmasObs),
 		ev(box, "Boxing Day", "NZ-HA", "Calculated", boxObs),
 	)
-	return out
+	for _, h := range []struct {
+		month time.Month
+		day   int
+		name  string
+	}{
+		{time.January, 1, "New Year's Day"},
+		{time.January, 2, "Day after New Year's Day"},
+		{time.February, 6, "Waitangi Day"},
+		{time.April, 25, "Anzac Day"},
+		{time.December, 25, "Christmas Day"},
+		{time.December, 26, "Boxing Day"},
+	} {
+		d := time.Date(year, h.month, h.day, 0, 0, 0, 0, time.UTC)
+		if d.Weekday() == time.Saturday || d.Weekday() == time.Sunday {
+			out = append(out, ev(d.Format(time.DateOnly), h.name, "NZ-HA", "Calculated", false))
+		}
+	}
+	return mergeSameDate(out)
 }
 
 // South Africa statutory public holidays under Public Holidays Act 36 of 1994.

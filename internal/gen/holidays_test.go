@@ -54,7 +54,7 @@ func TestJSONAdapters(t *testing.T) {
 		t.Fatal(fr, err)
 	}
 	gb, err := parseBritain([]byte(`{"england-and-wales":{"events":[{"date":"2026-12-28","title":"Boxing Day","notes":"Substitute day"}]}}`))
-	if err != nil || len(gb) != 1 || !gb[0].observed || len(expandBritain(gb)) != 2 {
+	if err != nil || len(gb) != 1 || !gb[0].observed || len(expandBritain(gb)) != 4 {
 		t.Fatal(gb, err)
 	}
 	if _, err := parseBrazil(nil, nil); err == nil {
@@ -460,5 +460,70 @@ func TestMergeSameDateKeepsDetails(t *testing.T) {
 		if tt.want == "A" && (got[0].kind != national.kind || got[0].source != national.source || got[0].status != national.status) {
 			t.Errorf("%s: primary fields changed: %+v", tt.name, got[0])
 		}
+	}
+}
+
+// Every observed date in the snapshots must also have its actual date, so a
+// new holiday title cannot silently lack one.
+func TestObservedHolidaysKeepActualDate(t *testing.T) {
+	for _, tt := range []struct {
+		country string
+		fixed   map[string]string
+		expand  func([]event) []event
+	}{{"GB", britainFixedDates, expandBritain}, {"US", usFixedDates, expandUnitedStates}} {
+		data, err := os.ReadFile(filepath.Join("data", calendarFile(tt.country)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		events, err := decodeCalendar(tt.country, data)
+		if err != nil {
+			t.Fatal(err)
+		}
+		dates := map[string]bool{}
+		for _, e := range tt.expand(events) {
+			dates[e.date+e.region] = true
+		}
+		for _, e := range events {
+			if !e.observed {
+				continue
+			}
+			date, ok := actualDate(e, tt.fixed)
+			if !ok {
+				t.Errorf("%s: no fixed date for %q observed on %s", tt.country, e.name, e.date)
+				continue
+			}
+			areas := divisions[e.region]
+			if tt.country == "US" {
+				areas = []string{""}
+			}
+			for _, area := range areas {
+				if !dates[date+area] {
+					t.Errorf("%s %s: %q observed on %s lacks %s", tt.country, area, e.name, e.date, date)
+				}
+			}
+		}
+	}
+}
+
+func TestAddActualDates(t *testing.T) {
+	in := []event{
+		{date: "2022-12-31", name: "New Year’s Day", observed: true},
+		{date: "2023-01-02", region: "scotland", name: "New Year’s Day", observed: true},
+		{date: "2023-01-03", region: "scotland", name: "2nd January", observed: true},
+		{date: "2023-05-08", name: "Coronation", observed: true},
+		{date: "invalid", name: "Christmas Day", observed: true},
+		{date: "2023-12-25", name: "Christmas Day"},
+	}
+	out := addActualDates(in, britainFixedDates, "X", "moved")
+	var added []string
+	for _, e := range out[len(in):] {
+		if e.observed || e.status != "Calculated" || e.source != "X" || e.note != "moved" {
+			t.Errorf("unexpected event: %+v", e)
+		}
+		added = append(added, e.date+e.region)
+	}
+	// 2 January 2023 is already listed in Scotland as a substitute day.
+	if want := []string{"2023-01-01", "2023-01-01scotland"}; !slices.Equal(added, want) {
+		t.Fatalf("added %v, want %v", added, want)
 	}
 }
