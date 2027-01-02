@@ -196,10 +196,16 @@ func bulgaria(year int) []event {
 	return mergeSameDate(raw)
 }
 
-// Greece mandatory statutory public holidays under Law 4808/2021 Art. 60.
-// Customary/sector-specific days (Clean Monday, Good Friday, Whit Monday) are excluded.
+// Greece mandatory statutory public holidays under Law 4808/2021 Art. 60, plus
+// the days on which only public services must close under Law 1157/1981.
 func greece(year int) []event {
 	r := rules{year, orthodoxEasterSunday(year), "GR-4808"}
+	public := func(offset int, name string) event {
+		e := r.easterDay(offset, name)
+		e.kind, e.source = "Government", "GR-1157"
+		e.note = "Public-service holiday; not mandatory for private employers."
+		return e
+	}
 	return mergeSameDate([]event{
 		r.fixed("01-01", "Πρωτοχρονιά"),
 		r.fixed("01-06", "Θεοφάνεια"),
@@ -210,6 +216,10 @@ func greece(year int) []event {
 		r.fixed("10-28", "28η Οκτωβρίου"),
 		r.fixed("12-25", "Χριστούγεννα"),
 		r.fixed("12-26", "Επόμενη των Χριστουγέννων"),
+		public(-48, "Καθαρά Δευτέρα"),
+		public(-2, "Μεγάλη Παρασκευή"),
+		public(-1, "Μεγάλο Σάββατο"), // May 1 in 2027
+		public(50, "Δευτέρα του Αγίου Πνεύματος"),
 	})
 }
 

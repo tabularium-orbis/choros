@@ -391,7 +391,7 @@ func TestAdditionalStatutoryCountries(t *testing.T) {
 		choros.AT: 13,
 		choros.BE: 10,
 		choros.IT: 13,
-		choros.MX: 7, // 8 in 2030
+		choros.MX: 11, // 12 in 2030
 		choros.NL: 11,
 		choros.NZ: 11, // plus weekend dates in 2026–2028
 	}
@@ -403,7 +403,7 @@ func TestAdditionalStatutoryCountries(t *testing.T) {
 		for _, year := range wantYears {
 			want := baseCount
 			if country == choros.MX && year == 2030 {
-				want = 8
+				want = 12
 			}
 			if country == choros.NZ {
 				want += map[int]int{2026: 2, 2027: 5, 2028: 3}[year]
@@ -508,8 +508,8 @@ func TestAdditionalStatutoryCountries(t *testing.T) {
 	if got := holidays.ByCountry(choros.EE, 2026); len(got) != 12 {
 		t.Fatalf("EE 2026 count = %d, want 12", len(got))
 	}
-	// Greece: 9 mandatory statutory holidays (Law 4808/2021 Art. 60), Orthodox Easter Monday 2026-04-13.
-	if got := holidays.ByCountry(choros.GR, 2026); len(got) != 9 ||
+	// Greece: 9 mandatory statutory holidays (Law 4808/2021 Art. 60) and 4 public-service days, Orthodox Easter Monday 2026-04-13.
+	if got := holidays.ByCountry(choros.GR, 2026); len(got) != 13 ||
 		!holidays.IsHoliday(choros.GR, time.Date(2026, 4, 13, 0, 0, 0, 0, time.UTC)) {
 		t.Fatalf("GR 2026 check failed: len=%d", len(got))
 	}

@@ -388,7 +388,10 @@ func canadaProvince(code string, year int) []event {
 }
 
 // Mexico statutory holidays under Ley Federal del Trabajo Art. 74, including
-// sexennial October 1 presidential inauguration years (2024, 2030, ...).
+// sexennial October 1 presidential inauguration years (2024, 2030, ...), plus the
+// days on which only financial institutions must close. The banking commission
+// (CNBV) sets those in a yearly order; the orders for 2023 to 2027 list the same
+// days, so years without an order yet are calculated from them.
 func mexico(year int) []event {
 	ev := func(date, name string, observed bool) event {
 		return event{date: date, kind: "National", source: "MX-LFT", name: name, observed: observed, status: "Calculated"}
@@ -410,7 +413,24 @@ func mexico(year int) []event {
 		ev(nov3Mon, "Día de la Revolución Mexicana", nov3Mon != fmt.Sprintf("%d-11-20", year)),
 		ev(fmt.Sprintf("%d-12-25", year), "Navidad", false),
 	)
-	return out
+	source, status := "MX-2027", "Calculated"
+	note := "Bank closing day; not a mandatory rest day for other employers."
+	if year == 2026 || year == 2027 {
+		source, status = fmt.Sprintf("MX-%d", year), "Confirmed"
+	} else {
+		note += " Awaits the yearly CNBV order."
+	}
+	r := rules{year, easterSunday(year), source}
+	for _, e := range []event{
+		r.easterDay(-3, "Jueves Santo"),
+		r.easterDay(-2, "Viernes Santo"),
+		r.fixed("11-02", "Día de Muertos"),
+		r.fixed("12-12", "Día de la Virgen de Guadalupe"),
+	} {
+		e.kind, e.status, e.note = "Bank", status, note
+		out = append(out, e)
+	}
+	return mergeSameDate(out)
 }
 
 // Chile statutory solstice dates for Día Nacional de los Pueblos Indígenas
