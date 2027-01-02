@@ -1,10 +1,11 @@
 // Package holidays provides offline snapshots of official and statutory holiday
 // calendars across 57 countries (AR, AT, AU, BE, BG, BO, BR, CA, CH, CL, CN, CO, CY, CZ, DE, DK,
 // EE, ES, FI, FR, GB, GR, HK, HR, HU, ID, IE, IN, IR, IT, JP, KR, LT, LU, LV, MT, MX, NL, NO,
-// NZ, PH, PL, PT, PY, RO, RU, SA, SE, SG, SI, SK, TH, TR, TW, US, UY, ZA) and 113 subdivisions (AU states/territories,
+// NZ, PH, PL, PT, PY, RO, RU, SA, SE, SG, SI, SK, TH, TR, TW, US, UY, ZA) and 141 subdivisions (AU states/territories,
 // BR states, CA provinces/territories, CH cantons, DE Länder, ES autonomous
-// communities/cities, and GB divisions). Coverage is specific to each country's
-// publishing authority or labour statute.
+// communities/cities, GB divisions, NZ regions, and the parts of France with
+// their own statutory days). Coverage is specific to each country's publishing
+// authority or labour statute.
 //
 // Use [ForCountry] or [ForSubdivision] to select a calendar. Check
 // [Calendar.HasCoverage] before interpreting a false result from

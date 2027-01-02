@@ -424,7 +424,7 @@ func TestBrazilCalculatedFallback(t *testing.T) {
 			t.Fatalf("fallback event %+v lacks a BR reviewed source", e)
 		}
 	}
-	states := reviewedCalendars(fallback["BR"])
+	states := reviewedCalendars(fallback["BR"], nil)
 	if len(states["BR-SP"][2027]) == 0 || len(states["BR-SP"][2028]) != 0 {
 		t.Fatalf("state inheritance: %+v", states["BR-SP"])
 	}
