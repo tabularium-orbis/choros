@@ -773,3 +773,145 @@ func bolivia(year int) []event {
 	}
 	return mergeSameDate(out)
 }
+
+// costaRica follows Código de Trabajo Art. 148 (as amended by Ley 9803 and
+// Ley 10050). The temporary Monday-shift regime of Ley 9875 expired after 2024,
+// so all 12 national holidays stay on their calendar dates.
+func costaRica(year int) []event {
+	r := rules{year, easterSunday(year), "CR-CT"}
+	unpaid := func(e event) event {
+		e.note = "Pago no obligatorio"
+		return e
+	}
+	return mergeSameDate([]event{
+		r.fixed("01-01", "Año Nuevo"),
+		r.easterDay(-3, "Jueves Santo"),
+		r.easterDay(-2, "Viernes Santo"),
+		r.fixed("04-11", "Día de Juan Santamaría"),
+		r.fixed("05-01", "Día Internacional del Trabajo"),
+		r.fixed("07-25", "Anexión del Partido de Nicoya"),
+		unpaid(r.fixed("08-02", "Día de la Virgen de los Ángeles")),
+		r.fixed("08-15", "Día de la Madre"),
+		unpaid(r.fixed("08-31", "Día de la Persona Negra y la Cultura Afrocostarricense")),
+		r.fixed("09-15", "Día de la Independencia"),
+		unpaid(r.fixed("12-01", "Día de la Abolición del Ejército")),
+		r.fixed("12-25", "Navidad"),
+	})
+}
+
+// ecuador follows the Ley de Feriados (LOSEP Disposición General Cuarta and
+// Código del Trabajo Art. 65). Jan 1, Carnival, Good Friday, and Dec 25 never
+// shift; the other national holidays shift to Monday or Friday to form long
+// weekends. Decreto Ejecutivo 354 added Thursday 2026-04-30 as a non-recoverable
+// national suspension of the workday.
+func ecuador(year int) []event {
+	r := rules{year, easterSunday(year), "EC-LOSEP"}
+	shift := func(month time.Month, day int, name string) event {
+		d := time.Date(year, month, day, 0, 0, 0, 0, time.UTC)
+		observed := false
+		switch d.Weekday() {
+		case time.Tuesday:
+			d = d.AddDate(0, 0, -1)
+			observed = true
+		case time.Wednesday:
+			d = d.AddDate(0, 0, 2)
+			observed = true
+		case time.Thursday:
+			d = d.AddDate(0, 0, 1)
+			observed = true
+		case time.Saturday:
+			d = d.AddDate(0, 0, -1)
+			observed = true
+		case time.Sunday:
+			d = d.AddDate(0, 0, 1)
+			observed = true
+		}
+		return event{
+			date:     d.Format(time.DateOnly),
+			kind:     "National",
+			name:     name,
+			source:   "EC-LOSEP",
+			observed: observed,
+			status:   "Calculated",
+		}
+	}
+
+	// Nov 2 (Día de los Difuntos) and Nov 3 (Independencia de Cuenca) are
+	// consecutive statutory holidays that shift together to form a 4-day weekend.
+	nov2 := time.Date(year, time.November, 2, 0, 0, 0, 0, time.UTC)
+	var difuntos, cuenca event
+	switch nov2.Weekday() {
+	case time.Monday: // Mon Nov 2, Tue Nov 3 -> stay
+		difuntos = r.fixed("11-02", "Día de los Difuntos")
+		cuenca = r.fixed("11-03", "Independencia de Cuenca")
+	case time.Tuesday: // Tue Nov 2, Wed Nov 3 -> Mon Nov 1 (Cuenca) + Tue Nov 2 (Difuntos)
+		difuntos = r.fixed("11-02", "Día de los Difuntos")
+		cuenca = event{date: fmt.Sprintf("%d-11-01", year), kind: "National", name: "Independencia de Cuenca", source: "EC-LOSEP", observed: true, status: "Calculated"}
+	case time.Wednesday: // Wed Nov 2, Thu Nov 3 -> Thu Nov 3 + Fri Nov 4
+		difuntos = event{date: fmt.Sprintf("%d-11-04", year), kind: "National", name: "Día de los Difuntos", source: "EC-LOSEP", observed: true, status: "Calculated"}
+		cuenca = r.fixed("11-03", "Independencia de Cuenca")
+	case time.Thursday: // Thu Nov 2, Fri Nov 3 -> stay
+		difuntos = r.fixed("11-02", "Día de los Difuntos")
+		cuenca = r.fixed("11-03", "Independencia de Cuenca")
+	case time.Friday: // Fri Nov 2, Sat Nov 3 -> Thu Nov 1 (Cuenca) + Fri Nov 2 (Difuntos)
+		difuntos = r.fixed("11-02", "Día de los Difuntos")
+		cuenca = event{date: fmt.Sprintf("%d-11-01", year), kind: "National", name: "Independencia de Cuenca", source: "EC-LOSEP", observed: true, status: "Calculated"}
+	case time.Saturday: // Sat Nov 2, Sun Nov 3 -> Fri Nov 1 (Difuntos) + Mon Nov 4 (Cuenca)
+		difuntos = event{date: fmt.Sprintf("%d-11-01", year), kind: "National", name: "Día de los Difuntos", source: "EC-LOSEP", observed: true, status: "Calculated"}
+		cuenca = event{date: fmt.Sprintf("%d-11-04", year), kind: "National", name: "Independencia de Cuenca", source: "EC-LOSEP", observed: true, status: "Calculated"}
+	default: // Sun Nov 2, Mon Nov 3 -> Mon Nov 3 (Cuenca) + Tue Nov 4 (Difuntos)
+		difuntos = event{date: fmt.Sprintf("%d-11-04", year), kind: "National", name: "Día de los Difuntos", source: "EC-LOSEP", observed: true, status: "Calculated"}
+		cuenca = r.fixed("11-03", "Independencia de Cuenca")
+	}
+
+	out := []event{
+		r.fixed("01-01", "Año Nuevo"),
+		r.easterDay(-48, "Carnaval"),
+		r.easterDay(-47, "Carnaval"),
+		r.easterDay(-2, "Viernes Santo"),
+		shift(time.May, 1, "Día del Trabajo"),
+		shift(time.May, 24, "Batalla de Pichincha"),
+		shift(time.August, 10, "Primer Grito de Independencia"),
+		shift(time.October, 9, "Independencia de Guayaquil"),
+		difuntos,
+		cuenca,
+		r.fixed("12-25", "Navidad"),
+	}
+	if year == 2026 {
+		out = append(out, r.decreed("2026-04-30", "Suspensión de la jornada laboral", "EC-354", false))
+	}
+	return mergeSameDate(out)
+}
+
+// panama follows Código de Trabajo Art. 46 and Art. 47 (as amended by Ley 291
+// de 2022 adding Dec 20). Presidential inauguration occurs every 5 years on
+// July 1 (2024, 2029). When a national holiday falls on Sunday, the following
+// Monday is also a mandatory rest day under Art. 47.
+func panama(year int) []event {
+	r := rules{year, easterSunday(year), "PA-CT"}
+	out := []event{
+		r.fixed("01-01", "Año Nuevo"),
+		r.fixed("01-09", "Día de los Mártires"),
+		r.easterDay(-47, "Martes de Carnaval"),
+		r.easterDay(-2, "Viernes Santo"),
+		r.fixed("05-01", "Día del Trabajo"),
+		r.fixed("11-03", "Separación de Panamá de Colombia"),
+		r.fixed("11-05", "Consolidación de la Separación en Colón"),
+		r.fixed("11-10", "Primer Grito de Independencia en La Villa de Los Santos"),
+		r.fixed("11-28", "Independencia de Panamá de España"),
+		r.fixed("12-08", "Día de las Madres"),
+		r.fixed("12-20", "Día de Duelo Nacional"),
+		r.fixed("12-25", "Navidad"),
+	}
+	if (year-2024)%5 == 0 {
+		out = append(out, r.fixed("07-01", "Toma de Posesión Presidencial"))
+	}
+	for _, e := range out {
+		if d, _ := time.Parse(time.DateOnly, e.date); d.Weekday() == time.Sunday {
+			e.date = d.AddDate(0, 0, 1).Format(time.DateOnly)
+			e.observed = true
+			out = append(out, e)
+		}
+	}
+	return mergeSameDate(out)
+}

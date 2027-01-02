@@ -41,12 +41,12 @@ func swissCantonCodes() []string {
 
 var reviewedCountries = []reviewedCountrySpec{
 	{"AR", argentina}, {"AT", austria}, {"AU", australiaNational}, {"BE", belgium}, {"BG", bulgaria}, {"BO", bolivia}, {"CA", canadaFederal}, {"CH", switzerland},
-	{"CL", chile}, {"CN", china}, {"CO", colombia}, {"CY", cyprus}, {"CZ", czechia},
-	{"DE", germanyNational}, {"DK", denmark}, {"EE", estonia}, {"FI", finland},
+	{"CL", chile}, {"CN", china}, {"CO", colombia}, {"CR", costaRica}, {"CY", cyprus}, {"CZ", czechia},
+	{"DE", germanyNational}, {"DK", denmark}, {"EC", ecuador}, {"EE", estonia}, {"FI", finland},
 	{"GR", greece}, {"HR", croatia}, {"HU", hungary}, {"IE", ireland},
 	{"ID", indonesia}, {"IN", india}, {"IR", iran}, {"IT", italy}, {"KR", korea}, {"LT", lithuania}, {"LU", luxembourg}, {"LV", latvia},
 	{"MT", malta}, {"MX", mexico}, {"NL", netherlands}, {"NO", norway},
-	{"NZ", newZealand}, {"PH", philippines}, {"PL", poland}, {"PT", portugal}, {"PY", paraguay}, {"RO", romania}, {"RU", russia}, {"SA", saudiArabia},
+	{"NZ", newZealand}, {"PA", panama}, {"PH", philippines}, {"PL", poland}, {"PT", portugal}, {"PY", paraguay}, {"RO", romania}, {"RU", russia}, {"SA", saudiArabia},
 	{"SE", sweden}, {"SI", slovenia}, {"SK", slovakia}, {"TH", thailand}, {"TR", turkey}, {"TW", taiwan}, {"UY", uruguay}, {"ZA", southAfrica},
 }
 
@@ -186,9 +186,13 @@ var reviewedSources = map[string]calendarSource{
 	"SE-1930":  {"SE", "https://www.riksdagen.se/sv/dokument-och-lagar/dokument/svensk-forfattningssamling/lag-1930173-om-berakning-av-lagstadgad-tid_sfs-1930-173/", ""},
 	"CO-51":    {"CO", "https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=4106", "1983-12-06"},
 	"CO-2578":  {"CO", "https://www.secretariasenado.gov.co/", "2026-06-01"},
+	"CR-CT":    {"CR", "https://www.mtss.go.cr/", ""},
 	"CZ-245":   {"CZ", "https://www.zakonyprolidi.cz/cs/2000-245", "2000-08-09"},
+	"EC-LOSEP": {"EC", "https://www.turismo.gob.ec/", ""},
+	"EC-354":   {"EC", "https://www.presidencia.gob.ec/", "2026-04-28"},
 	"HU-MT":    {"HU", "https://net.jogtar.hu/jogszabaly?docid=a1200001.tv", ""},
 	"HU-10-25": {"HU", "https://njt.jog.gov.hu/jogszabaly/2025-10-20-2X", "2025-04-30"},
+	"PA-CT":    {"PA", "https://www.mitradel.gob.pa/", ""},
 	"RO-CM":    {"RO", "https://legislatie.just.ro/", ""},
 	"ZA-PHA":   {"ZA", "https://www.gov.za/documents/public-holidays-act", "1994-12-07"},
 	"BG-LC":    {"BG", "https://www.government.bg/", ""},
