@@ -61,8 +61,8 @@ func TestCoverageBoundaries(t *testing.T) {
 	if len(holidays.SupportedCountries()) != 57 {
 		t.Fatalf("SupportedCountries() = %d, want 57", len(holidays.SupportedCountries()))
 	}
-	if len(holidays.SupportedSubdivisions()) != 113 {
-		t.Fatalf("SupportedSubdivisions() = %d, want 113", len(holidays.SupportedSubdivisions()))
+	if len(holidays.SupportedSubdivisions()) != 141 {
+		t.Fatalf("SupportedSubdivisions() = %d, want 141", len(holidays.SupportedSubdivisions()))
 	}
 }
 

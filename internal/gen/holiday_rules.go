@@ -63,6 +63,10 @@ var reviewedSources = map[string]calendarSource{
 	"AU-TAS":   {"AU", "https://worksafe.tas.gov.au/topics/laws-and-compliance/public-holidays", ""},
 	"AU-VIC":   {"AU", "https://business.vic.gov.au/business-information/public-holidays/victorian-public-holidays-2026", ""},
 	"AU-WA":    {"AU", "https://www.wa.gov.au/service/employment/workplace-arrangements/public-holidays-western-australia", "2026-11-05"},
+	"FR-L3422": {"FR", "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000035902463", ""},
+	"FR-F2405": {"FR", "https://www.service-public.gouv.fr/particuliers/vosdroits/F2405", ""},
+	"NZ-GOVT":  {"NZ", "https://www.govt.nz/browse/work/public-holidays-and-work/public-holidays-and-anniversary-dates/", ""},
+	"NZ-EMP":   {"NZ", "https://www.employment.govt.nz/leave-and-holidays/public-holidays/public-holidays-and-anniversary-dates", ""},
 	"UY-12590": {"UY", "https://www.impo.com.uy/bases/leyes/12590-1958", ""},
 	"UY-14977": {"UY", "https://www.impo.com.uy/bases/decretos-ley/14977-1979", "1980-01-15"},
 	"UY-16805": {"UY", "https://www.impo.com.uy/bases/leyes/16805-1996", "1996-12-31"},
@@ -313,7 +317,7 @@ func mergeSameDate(raw []event) []event {
 	return out
 }
 
-func reviewedCalendars(brByYear map[int][]event) map[string]map[int][]event {
+func reviewedCalendars(brByYear, frByYear map[int][]event) map[string]map[int][]event {
 	areas := map[string]map[int][]event{}
 	for _, spec := range reviewedCountries {
 		areas[spec.country] = map[int][]event{}
@@ -348,6 +352,22 @@ func reviewedCalendars(brByYear map[int][]event) map[string]map[int][]event {
 		}
 		for _, code := range australianJurisdictions() {
 			areas[code][year] = australiaJurisdiction(code, year)
+		}
+	}
+	for code := range nzRegions {
+		areas[code] = map[int][]event{}
+		for year, national := range areas["NZ"] {
+			areas[code][year] = mergeSameDate(slices.Concat(national, newZealandRegionExtras(code, year)))
+		}
+	}
+	// The French feed goes back to 2006, but the regional rules were reviewed
+	// only from reviewedStartYear.
+	for _, code := range frenchRegions() {
+		areas[code] = map[int][]event{}
+		for year, national := range frByYear {
+			if year >= reviewedStartYear {
+				areas[code][year] = mergeSameDate(slices.Concat(national, frenchRegionExtras(code, year)))
+			}
 		}
 	}
 	// Federal optional leave does not transfer to state calendars.

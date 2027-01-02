@@ -970,7 +970,7 @@ func emitHolidays(root, dir string) error {
 		}
 	}
 	addBrazilCalculatedFallback(byArea)
-	maps.Copy(byArea, reviewedCalendars(byArea["BR"]))
+	maps.Copy(byArea, reviewedCalendars(byArea["BR"], byArea["FR"]))
 	for _, area := range sortedMapKeys(byArea) {
 		fmt.Fprintf(&b, "{%q, []yearEntries{\n", area)
 		var years []int
