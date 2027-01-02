@@ -5,6 +5,17 @@ This project uses CalVer tags (`v1.YYYYMMDD.N`).
 
 ## [Unreleased]
 
+## [v1.20270102.2] - 2027-01-02
+
+### Added
+- Serbia (`RS`): state and Orthodox religious non-working holidays for 2026–2030 under the Law on State and Other Holidays, with Art. 3a Sunday-to-next-working-day transfers for state holidays.
+- Monaco (`MC`): 12 legal public holidays for 2026–2030 under Loi n° 798 du 18 février 1966, with Monday observed days for the 6 transferable dates when they fall on a Sunday.
+- Liechtenstein (`LI`): 15 statutory public holidays (`National`) plus 5 LLV government/bank closure days (`Government`: Jan 2 *Berchtoldstag*, *Fasnachtsdienstag*, *Karfreitag*, Dec 24 *Heiligabend*, and Dec 31 *Silvester*) for 2026–2030.
+- The holiday catalog now covers 63 countries (and 141 subdivisions).
+
+### Fixed
+- `internal/export` `-diff` now compares `Weekend` and `Sources`, counts weekday non-optional business-day impacts, rejects `-after` without `-diff`, and reports on `-after` when combined with `-report`.
+
 ## [v1.20270102.1] - 2027-01-02
 
 ### Added
