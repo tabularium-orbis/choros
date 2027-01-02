@@ -231,3 +231,73 @@ func ireland(year int) []event {
 		ev(fmt.Sprintf("%d-12-26", year), "St. Stephen's Day", "IE-OWTA"),
 	}
 }
+
+// monaco follows Loi n° 798 du 18 février 1966 (12 legal holidays). When Jan 1,
+// May 1, Aug 15, Nov 1, Nov 19, or Dec 25 falls on a Sunday, the following
+// Monday is also a legal public holiday.
+func monaco(year int) []event {
+	r := rules{year, easterSunday(year), "MC-798"}
+	out := []event{
+		r.fixed("01-01", "Jour de l'An"),
+		r.fixed("01-27", "Sainte Dévote"),
+		r.easterDay(1, "Lundi de Pâques"),
+		r.fixed("05-01", "Fête du Travail"),
+		r.easterDay(39, "Ascension"),
+		r.easterDay(50, "Lundi de Pentecôte"),
+		r.easterDay(60, "Fête-Dieu"),
+		r.fixed("08-15", "Assomption"),
+		r.fixed("11-01", "Toussaint"),
+		r.fixed("11-19", "Fête de S.A.S. le Prince Souverain"),
+		r.fixed("12-08", "Immaculée Conception"),
+		r.fixed("12-25", "Noël"),
+	}
+	transferable := map[string]bool{
+		"01-01": true, "05-01": true, "08-15": true,
+		"11-01": true, "11-19": true, "12-25": true,
+	}
+	for _, e := range out {
+		if !transferable[e.date[5:]] {
+			continue
+		}
+		if d, _ := time.Parse(time.DateOnly, e.date); d.Weekday() == time.Sunday {
+			sub := e
+			sub.date = d.AddDate(0, 0, 1).Format(time.DateOnly)
+			sub.observed = true
+			out = append(out, sub)
+		}
+	}
+	return mergeSameDate(out)
+}
+
+// liechtenstein lists the 15 statutory public holidays (National) plus the 5
+// Landesverwaltung / bank closure days (Government: Jan 2, Shrove Tuesday,
+// Good Friday, Dec 24, Dec 31) published by the LLV.
+func liechtenstein(year int) []event {
+	r := rules{year, easterSunday(year), "LI-LLV"}
+	gov := func(e event) event {
+		e.kind = "Government"
+		return e
+	}
+	return mergeSameDate([]event{
+		r.fixed("01-01", "Neujahr"),
+		gov(r.fixed("01-02", "Berchtoldstag")),
+		r.fixed("01-06", "Heilige Drei Könige"),
+		r.fixed("02-02", "Mariä Lichtmess"),
+		gov(r.easterDay(-47, "Fasnachtsdienstag")),
+		r.fixed("03-19", "Hl. Josef"),
+		gov(r.easterDay(-2, "Karfreitag")),
+		r.easterDay(1, "Ostermontag"),
+		r.fixed("05-01", "Tag der Arbeit"),
+		r.easterDay(39, "Christi Himmelfahrt"),
+		r.easterDay(50, "Pfingstmontag"),
+		r.easterDay(60, "Fronleichnam"),
+		r.fixed("08-15", "Staatsfeiertag"),
+		r.fixed("09-08", "Mariä Geburt"),
+		r.fixed("11-01", "Allerheiligen"),
+		r.fixed("12-08", "Mariä Empfängnis"),
+		gov(r.fixed("12-24", "Heiligabend")),
+		r.fixed("12-25", "Weihnachten"),
+		r.fixed("12-26", "Stephanstag"),
+		gov(r.fixed("12-31", "Silvester")),
+	})
+}
